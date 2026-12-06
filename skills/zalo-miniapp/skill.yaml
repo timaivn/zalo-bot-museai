@@ -1,0 +1,5 @@
+name: "zalo-miniapp"
+title: "Zalo Mini App"
+description: "Xây, deploy và đưa Zalo Mini App lên production cho người không biết code — tạo Zalo App + Mini App, liên kết OA, xác thực chủ sở hữu (KYB), zmp init/login/deploy, QR preview, nộp duyệt và go-live. Dùng skill này bất cứ khi nào user nhắc Zalo Mini App, zmp deploy, ZaUI, zmp-ui, nộp duyệt Zalo, xác thực chủ sở hữu Mini App, OA/ZBS, Checkout SDK, hoặc Mini App bị từ chối / chưa có bản Live — ngay cả khi user không nói từ 'skill' hay 'zalo-miniapp'. Trong MuseAI, gọi skill này bằng lời, KHÔNG dùng slash command (slash command là lệnh Claude Code, chưa xác minh map sang MuseAI)."
+category: "Work and knowledge"
+include_in_prompt: true

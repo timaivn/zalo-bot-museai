@@ -1,0 +1,60 @@
+# CHANGELOG — Guide Zalo Bot MuseAI (bản 09/11/2026 → bản cập nhật 06/12/2026)
+
+Bộ guide trong thư mục này viết lại từ `~/workspace/tutor/zalo-bot-museAI/`
+(6 file, viết 09/11/2026). Thư mục tutor live **không bị sửa** — bản mới
+nằm riêng ở đây để duyệt rồi mới thay thế / đưa vào repo.
+
+## Thay đổi chung (áp dụng mọi file)
+
+1. **Sidecar chạy bằng systemd + watchdog** (cài 06/12): thay toàn bộ lệnh
+   chạy tay `setsid nohup node server.js` / `kill $(cat data/sidecar.pid)`
+   bằng `systemctl status/stop/start/restart zalo-sidecar`.
+2. **Đã đăng nhập Zalo từ 01:23 09/11, phiên còn hiệu lực tới 06/12** — mọi
+   chỗ ghi "chưa đăng nhập" đều sửa thành "đã đăng nhập", và file 02 nay
+   chủ yếu để quét lại khi mất phiên.
+3. **Đã gửi thử tin thật 09/11** (1 tin chữ + 1 tin thoại vào nhóm Tesst,
+   V6/V10 PASS) — bỏ mọi dòng "chưa gửi tin thật nào / Q4 chưa duyệt".
+4. **Adapter v1.7, 54 công cụ** — thêm luật P3.2 (đọc lịch sử thread trong
+   2 giờ trước khi gửi), P3.3 (hàng chờ duyệt nháp), P3.4 (tìm KB BĐS),
+   P3.9 (Auto OFF / HITL ON mặc định an toàn); guard chỉ chủ nhân gửi,
+   allowlist nhóm mặc định chỉ nhóm Tesst.
+5. **`health=degraded` là bình thường khi idle** — tín hiệu sống thật là
+   listener `connected`, không phải chữ `degraded`/`ok`.
+6. **Cron chạy nền 24/7 đã duyệt và đang chạy** (watchdog 1 phút, poll
+   inbox 2 phút, directory-sync 06:10, insight-daily 06:00) — bỏ lệnh cấm
+   cron 24/7 trong bản cũ.
+7. **UID chủ nhân đã điền** vào `ZALO_ALLOWED_USERS`
+   (`ownerConfigured: true`); cách `/sethome` ghi rõ không áp dụng (bot
+   dùng chính tài khoản cá nhân) và không cần thử nữa.
+8. Không ghi UID / số điện thoại / token thật vào guide (giữ nguyên quy
+   tắc bản cũ).
+
+## Thay đổi theo file
+
+| File | Sửa chính |
+|---|---|
+| `README.md` | Bảng trạng thái cập nhật toàn bộ (đăng nhập, gửi thử, adapter, công tắc Auto/HITL, cron); thêm dòng `health=degraded` bình thường; nguồn kiểm chứng chỉ rõ bộ tài liệu chính là thư mục ideas. |
+| `01-cai-dat-va-khoi-dong.md` | §4: UID đã điền. §5: chạy tay → systemd. §6: `pgrep` → `systemctl is-active`, kết quả mẫu theo trạng thái đã đăng nhập. §8: dừng bằng `systemctl`. §9: "không tự chạy lại" → đã tự chạy lại (systemd + watchdog, cài 06/12), watchdog tự cài lại unit khi máy bị thay mới. |
+| `02-dang-nhap-qr-qua-dashboard-museai.md` | Mở đầu: đã đăng nhập, phiên còn hiệu lực. §2: bỏ `[CHƯA KIỂM CHỨNG]` phần sau đăng nhập. §4: kỳ vọng → đã thấy thật. §5: đã xong bằng UID từ `/api/health`; `/sethome` không áp dụng. §6: sidecar dừng/chạy lại không mất phiên. |
+| `03-su-dung-dashboard.md` | Bỏ `[CHƯA KIỂM CHỨNG]` phần sau đăng nhập. §2.1/2.3/2.4: trạng thái thật đã đăng nhập, nhóm thật, đã gửi thử tin chữ + thoại. §2.5: UID đã điền + lớp chặn gửi. Thêm §2.8: công tắc Auto/HITL, hàng chờ duyệt, tìm KB. |
+| `04-xu-ly-su-co.md` | Thêm nguyên tắc "chờ 2 phút, để watchdog tự xử". §1 viết lại: nguyên nhân rớt listener mã 1006 (~2 giờ/lần), bẫy crash, máy bị thay mới. §2: `degraded` khi idle là bình thường. §4: phân biệt sidecar dừng với mất phiên. §7: thêm allowlist, P3.2, đối chiếu msgId. |
+| `05-quy-tac-an-toan.md` | §2: file phiên đã tồn tại. §5 viết lại: đã gửi thử 2 tin, mặc định Auto OFF/HITL ON, luật P3.2, allowlist Tesst, quy tắc KB. §8: cron 24/7 đã duyệt; thêm cấm tắt guard/P3.2/bật Auto khi chưa duyệt và cấm đưa `data/`/`.env`/phiên lên repo. |
+
+## Chưa đổi (vẫn đúng như bản 09/11)
+
+- Dashboard gốc của repo (cổng 3880) vẫn không chạy được (cần Hermes);
+  `doctor` vẫn FAIL vì Hermes — cả hai đều "đúng như dự kiến", không
+  phải lỗi.
+- VieNeu vẫn không dùng (RAM không đủ).
+- Tài khoản bot vẫn là tài khoản cá nhân (rủi ro đã chọn, không đổi).
+- Đăng nhập chỉ bằng QR; không mật khẩu/OTP cho agent.
+- Token vẫn chỉ ở phía máy chủ, đọc từ `.env` lúc chạy.
+
+## Điểm cần đối chiếu lại khi export repo (CHƯA XÁC MINH)
+
+- Số action của dashboard: hồ sơ B2 ghi **32**, một lần đếm khác ghi
+  **34** — cần đếm lại bằng `artifact.inspect` rồi chốt một con số
+  trong guide trước khi đưa vào repo.
+- Số tin trong kho SQLite và RAM khả dụng: thay đổi theo thời gian, chỉ
+  ghi dạng khoảng ("hàng chục nghìn tin") trong guide, không chốt số
+  tuyệt đối.

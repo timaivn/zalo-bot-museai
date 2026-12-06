@@ -1,0 +1,6 @@
+id: "custom.zalo-sidecar"
+title: "Zalo Sidecar (2anh)"
+description: "MCP adapter (v1.7) to the 2anh Zalo sidecar on this VM: a stdio MCP server wrapping the sidecar WebSocket bridge on 127.0.0.1:3873 plus its HTTP status API. 54 tools (22 read + zalo_send_text + zalo_send_voice + zalo_send_friend_request + 11 interaction/reminder/poll + 3 file/media + 7 public lookup + zalo_search_kb + 2 settings toggles + 5 pending-reply queue); no tools disabled. Guard layer enforces owner-only sends, group allowlist (Tesst by default), rate limits, and P3.2 context rule (read thread history within 2h before any send)."
+include_in_prompt: true
+require_auth: false
+aliases: ["Zalo", "zalo-sidecar"]
