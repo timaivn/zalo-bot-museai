@@ -9,6 +9,26 @@
   thái sidecar). Toàn bộ số liệu đã đo thật khi triển khai ngày
   07/12/2026 trên VM MuseAI.
 
+## Bản cập nhật 07/12/2026 — triển khai nhiều tài khoản
+
+- Thêm file `07-trien-khai-nhieu-tai-khoan-zalo.md`: hướng dẫn triển khai
+  cho nhiều tài khoản Zalo (mỗi VM một tài khoản) — code chung, cấu hình
+  riêng; 5 bước cho mỗi tài khoản mới, checklist nghiệm thu, bảng những
+  thứ không bao giờ copy từ VM cũ sang (`session.json`, `.env`,
+  `zalo.sqlite`, `docs-museai/`), và cách xử lý lỗi mã QR hết hạn 18005.
+- Thêm script `ops/setup-new-account.sh`: tạo `.env` mới cho một tài
+  khoản mới trên VM mới (sinh token `openssl rand -hex 32`, hỏi UID chủ
+  nhân + ID nhóm kiểm thử, ghi file quyền 0600, từ chối ghi đè `.env` đã
+  có, cảnh báo khi cổng 3872/3873 đã bị chiếm). Đã kiểm thử: đường chính
+  OK (token 64 hex, UID, nhóm, quyền 600), từ chối ghi đè, từ chối UID
+  dạng số điện thoại 10 chữ số, để trống nhóm thì ghi dòng chú thích.
+- `guides/README.md`: thêm file 07 vào mục lục + mục "Đọc thế nào".
+- `README.md` (gốc repo): thêm mục "Triển khai nhiều tài khoản", thêm
+  `setup-new-account.sh` vào bảng Ops scripts, cập nhật ngày ảnh chụp
+  trạng thái thành 07/12/2026.
+- Không đổi code nào (adapter, dashboard, ops scripts cũ giữ nguyên —
+  đã kiểm chứng code không gắn với tài khoản nào, xem file 07).
+
 Bộ guide trong thư mục này viết lại từ `~/workspace/tutor/zalo-bot-museAI/`
 (6 file, viết 09/11/2026). Thư mục tutor live **không bị sửa** — bản mới
 nằm riêng ở đây để duyệt rồi mới thay thế / đưa vào repo.

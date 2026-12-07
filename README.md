@@ -117,6 +117,23 @@ máy Linux có thể chạy sidecar.
 4. Nếu phiên hết hạn, dashboard báo `needsRelogin` — quét QR lại. Đừng xóa
    `session.json` khi chưa cần (xóa = đăng nhập lại từ đầu).
 
+## Triển khai nhiều tài khoản
+
+Code trong repo này không gắn với tài khoản nào — cùng một bộ code chạy
+được cho bao nhiêu tài khoản cũng được, mỗi VM một tài khoản. Muốn thêm
+tài khoản mới: clone 2 repo về VM mới rồi làm lại 5 bước (không sửa code).
+Chi tiết đầy đủ: [`guides/07-trien-khai-nhieu-tai-khoan-zalo.md`](guides/07-trien-khai-nhieu-tai-khoan-zalo.md).
+
+Tóm tắt 5 bước: clone code → tạo `.env` mới bằng script
+`ops/setup-new-account.sh` (sinh token mới + hỏi UID chủ nhân, không copy
+`.env` máy cũ) → quét QR bằng điện thoại của chủ tài khoản mới → trỏ
+adapter (`ZALO_SIDECAR_DIR`) + đổi allowlist nhóm sang nhóm kiểm thử của
+tài khoản mới → cài lại cron watchdog/poll inbox trên VM mới.
+
+**Không bao giờ copy từ VM cũ sang VM mới:** `data/session.json` (phiên
+của tài khoản cũ), `.env` (token + UID cũ), `data/zalo.sqlite` (kho tin
+cũ), `docs-museai/` (chứa UID/tên thật của chủ cũ).
+
 ## Dashboard — 32 action
 
 Nhóm theo việc người dùng làm (chi tiết + hình dạng dữ liệu: xem
@@ -168,6 +185,7 @@ dịch vụ giới hạn lượt (HTTP 429) — adapter trả đúng lỗi đó,
 | `ops/sync-directory.mjs` | Cron 06:10: đồng bộ danh bạ (bạn bè + nhóm) từ Zalo về SQLite, chỉ upsert, không xóa. |
 | `ops/backfill-member-names.mjs` | Điền tên thành viên nhóm còn thiếu. |
 | `ops/zalo-sidecar.service` | Unit systemd chạy sidecar 24/7 (`Restart=always`). |
+| `ops/setup-new-account.sh` | Tạo `.env` mới cho một tài khoản Zalo mới trên VM mới (sinh token, hỏi UID + ID nhóm kiểm thử, quyền 0600, từ chối ghi đè). Xem `guides/07-trien-khai-nhieu-tai-khoan-zalo.md`. |
 | `ops/crons/` | Định nghĩa 4 cron đang chạy (watchdog 1 phút, inbox-poll 2 phút, directory-sync 06:10, insight-daily 06:00). |
 
 File trạng thái/log/JSON dữ liệu thật của các script này **không có trong
@@ -188,11 +206,11 @@ repo** (đã loại theo `.gitignore`) — repo chỉ chứa code + định ngh�
   sạch ID/tên thật).
 - `docs/connector-v1.3-archive.md` — LƯU TRỮ: tài liệu connector adapter
   v1.3 (lỗi thời; tài liệu hiện hành là `adapter/CONNECTOR.md` v1.7).
-- `guides/` — hướng dẫn sử dụng chi tiết (cập nhật 06/12/2026 từ bản
+- `guides/` — hướng dẫn sử dụng chi tiết (cập nhật 07/12/2026 từ bản
   09/11): README + 01 cài đặt/khởi động + 02 đăng nhập QR + 03 dùng
   dashboard + 04 xử lý sự cố + 05 quy tắc an toàn + CHANGELOG (ghi rõ đã
   sửa gì so với bản cũ) + 06 build/cài zca-js 2.4 từ GitHub (thêm
-  07/12/2026).
+  07/12/2026) + 07 triển khai nhiều tài khoản (thêm 07/12/2026).
 - `kb/` — kiến thức BĐS Ecopark cho công cụ `zalo_search_kb` (giá rao tháng
   11/2026, không phải giá chốt; xem `kb/README.md` để biết giới hạn).
 
@@ -223,6 +241,6 @@ Sidecar 2anh có giấy phép MIT riêng của tác giả upstream
   tham chiếu + deploy lại; không chạy trực tiếp bằng `bun run build` (xem
   `dashboard/` + hướng dẫn triển khai trong `guides/`).
 - `zalo_find_user_by_username` lỗi phía Zalo (ghi ở trên).
-- Repo này là ảnh chụp trạng thái 06/12/2026. Các thay đổi local chưa commit
+- Repo này là ảnh chụp trạng thái 07/12/2026. Các thay đổi local chưa commit
   trong repo sidecar (fork `timaivn/2anh-zalo-bot`) không thuộc phạm vi repo
   này — xử lý riêng.

@@ -62,10 +62,15 @@ ghi rõ `[CHƯA KIỂM CHỨNG]`, không bịa số liệu.
 6. [`06-build-va-cai-zca-2.4.md`](06-build-va-cai-zca-2.4.md) — Build
    zca-js 2.4 từ GitHub main (gồm 2 commit sửa đăng nhập QR chưa có trên
    npm) và cài vào sidecar; thêm ngày 07/12/2026.
+7. [`07-trien-khai-nhieu-tai-khoan-zalo.md`](07-trien-khai-nhieu-tai-khoan-zalo.md) —
+   Triển khai cho nhiều tài khoản Zalo (mỗi VM một tài khoản): code thì
+   chung, cấu hình thì riêng — 5 bước cho mỗi tài khoản mới, checklist,
+   và những thứ không bao giờ copy từ VM cũ sang.
 
 ## Đọc thế nào
 
 - Mới bắt đầu: đọc theo thứ tự từ file 01 tới file 05.
+- Triển khai thêm tài khoản Zalo khác: đọc file 07.
 - Chỉ muốn dùng hàng ngày: đọc file 02 (đăng nhập) và file 03 (dashboard).
 - Gặp sự cố: mở file 04, tìm đúng triệu chứng.
 - Trước khi làm gì "lạ" (gửi tin thật, đổi cấu hình, chia sẻ): đọc file 05 trước.
