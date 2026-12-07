@@ -1,5 +1,14 @@
 # CHANGELOG — Guide Zalo Bot MuseAI (bản 09/11/2026 → bản cập nhật 06/12/2026)
 
+## Bổ sung 07/12/2026
+
+- Thêm file `06-build-va-cai-zca-2.4.md`: hướng dẫn build zca-js từ
+  GitHub `main` (2.4.0 + 2 commit sửa đăng nhập/QR `1a718e1`, `7d514b9`
+  chưa phát hành trên npm), đóng gói `.tgz`, cài vào sidecar qua thư mục
+  `vendor/`, và 3 bước kiểm chứng (import, test `qr-login` 10/10, trạng
+  thái sidecar). Toàn bộ số liệu đã đo thật khi triển khai ngày
+  07/12/2026 trên VM MuseAI.
+
 Bộ guide trong thư mục này viết lại từ `~/workspace/tutor/zalo-bot-museAI/`
 (6 file, viết 09/11/2026). Thư mục tutor live **không bị sửa** — bản mới
 nằm riêng ở đây để duyệt rồi mới thay thế / đưa vào repo.

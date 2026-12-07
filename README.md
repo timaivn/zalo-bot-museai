@@ -88,6 +88,9 @@ máy Linux có thể chạy sidecar.
 
 1. **Lấy sidecar** (fork): `git clone https://github.com/timaivn/2anh-zalo-bot`
    (hoặc upstream, rồi tự fork). Cài dependency theo README của sidecar.
+   Sau đó nâng `zca-js` lên 2.4 (bản GitHub mới nhất, gồm sửa đăng nhập
+   QR) theo `guides/06-build-va-cai-zca-2.4.md` — bản khóa trong sidecar
+   là 2.3.0.
 2. **Lấy repo này** rồi copy `.env.example` thành 2 file thật:
    - `.env` trong thư mục sidecar (phần A trong file mẫu: token, UID chủ
      nhân, cổng, chính sách gửi).
@@ -188,7 +191,8 @@ repo** (đã loại theo `.gitignore`) — repo chỉ chứa code + định ngh�
 - `guides/` — hướng dẫn sử dụng chi tiết (cập nhật 06/12/2026 từ bản
   09/11): README + 01 cài đặt/khởi động + 02 đăng nhập QR + 03 dùng
   dashboard + 04 xử lý sự cố + 05 quy tắc an toàn + CHANGELOG (ghi rõ đã
-  sửa gì so với bản cũ).
+  sửa gì so với bản cũ) + 06 build/cài zca-js 2.4 từ GitHub (thêm
+  07/12/2026).
 - `kb/` — kiến thức BĐS Ecopark cho công cụ `zalo_search_kb` (giá rao tháng
   11/2026, không phải giá chốt; xem `kb/README.md` để biết giới hạn).
 

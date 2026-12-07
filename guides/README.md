@@ -59,6 +59,9 @@ ghi rõ `[CHƯA KIỂM CHỨNG]`, không bịa số liệu.
    mất phiên, RAM thấp, tài khoản bị khoá; khi nào cứ để watchdog tự xử.
 5. [`05-quy-tac-an-toan.md`](05-quy-tac-an-toan.md) — Token, file phiên,
    tài khoản cá nhân, những việc không được làm.
+6. [`06-build-va-cai-zca-2.4.md`](06-build-va-cai-zca-2.4.md) — Build
+   zca-js 2.4 từ GitHub main (gồm 2 commit sửa đăng nhập QR chưa có trên
+   npm) và cài vào sidecar; thêm ngày 07/12/2026.
 
 ## Đọc thế nào
 
