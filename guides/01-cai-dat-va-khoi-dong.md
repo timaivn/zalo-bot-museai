@@ -222,6 +222,22 @@ Lưu ý còn lại: listener Zalo thỉnh thoảng tự rớt (mã 1006, khoản
 giờ một lần) rồi sidecar dừng theo; watchdog đã xử lý việc chạy lại,
 người dùng **không cần làm gì** — xem file 04 §1.
 
+**⚠️ Điều kiện tiên quyết — deploy mới rất dễ sót (sự cố 07/12/2026):**
+câu "watchdog tự cài lại unit" ở trên CHỈ đúng khi watchdog đã được
+**đăng ký thành cron thật trên Muse của máy đó**. File mô tả
+`ops/crons/zalo-sidecar-watchdog-1m.md` nằm trong repo không tự chạy —
+một lần deploy cho tài khoản mới đã bỏ qua bước đăng ký này, và khi VM
+bị thay mới xoá unit, sidecar chết hẳn nhiều giờ không ai dựng lại,
+dashboard báo ECONNREFUSED tới khi kiểm tra thủ công. Checklist chốt
+deploy, thiếu một mục là chưa xong:
+
+1. Cài service bằng script `ops/install-sidecar-service.sh` (cài unit
+   từ bản chính trong home + enable + kiểm chứng `/api/status`).
+2. Đăng ký cron `zalo-sidecar-watchdog` theo file mô tả trong
+   `ops/crons/` (nhớ bước bỏ qua khi sidecar đang chờ quét QR).
+3. Mở danh sách cron đang hoạt động trên Muse của máy đích và xác
+   nhận job watchdog có mặt + enabled; chờ lượt chạy đầu tiên yên lặng.
+
 ## Nguồn kiểm chứng
 
 - `../docs/01-kiem-ke-tools-va-vm.md`

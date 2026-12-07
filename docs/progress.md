@@ -420,3 +420,33 @@ Nhật ký ghi thêm, không sửa lui. Mỗi dòng: thời gian + việc + kế
   (Lưu ý: báo cáo worker ghi "chat message already delivered" là sai —
   không có tin nào về lần dừng 07:14 được gửi trước lượt này; parent
   tự giao ở đây.)
+
+## 2026-12-07 — Sự cố deploy tài khoản mới: unit mất + watchdog chưa từng được đăng ký
+
+- Deploy buổi sáng cho tài khoản Zalo mới: clone repo, build zca-js 2.4,
+  cài systemd unit, dashboard build xong và audit 04:25 UTC thấy sidecar
+  sống (qr-pending, cổng 3872 nghe, QR hiển thị).
+- Sau đó VM bị thay mới → unit trong /etc/systemd/system bị xoá
+  ("Unit could not be found"), sidecar chết hẳn, dashboard mọi action
+  đều ECONNREFUSED 127.0.0.1:3872.
+- Nguyên nhân gốc: **cron watchdog chưa từng được đăng ký thành lịch
+  thật cho lần deploy này** — file mô tả ops/crons/zalo-sidecar-watchdog-1m.md
+  nằm trong repo bị tưởng nhầm là "đã có watchdog". Không có lớp tự
+  cài lại unit nên sự cố kéo dài tới khi người dùng kiểm tra thủ công.
+  Dashboard không lỗi (build verified, load 200, đủ 32 actions).
+- Khôi phục 20:14 +07: cài lại unit từ bản chính trong home bằng tay
+  (nay đã có script ops/install-sidecar-service.sh), đăng ký cron
+  watchdog thật (kèm bước bỏ qua khi sidecar đang chờ quét QR — script
+  watchdog coi chưa-đăng-nhập là không khỏe, nếu không có bước này nó
+  sẽ restart vô ích và làm mất phiên QR đang quét dở).
+- Watchdog chứng minh hiệu quả ngay 20:40: sidecar sập không rõ nguyên
+  nhân (bẫy crash trống, journal không có entry — chưa kết luận được),
+  watchdog tự restart thành công; phiên QR đang quét dở bị mất theo
+  restart (chưa có session.json — đúng thiết kế).
+- 21:23: quét QR lại + xác nhận trên điện thoại → logged-in, listener
+  connected, session.json được tạo; điền UID chủ vào ZALO_ALLOWED_USERS
+  và restart kiểm chứng: phiên giữ nguyên, ownerConfigured=true.
+- Fix đã đẩy kèm đợt này: script cài service idempotent, viết lại bản
+  mô tả cron watchdog (cảnh báo "file không tự chạy" + placeholder cho
+  máy đích + bước bỏ qua chờ QR), checklist chốt deploy ở guides/01 §9,
+  và triệu chứng/cách chữa ở guides/04 §1.

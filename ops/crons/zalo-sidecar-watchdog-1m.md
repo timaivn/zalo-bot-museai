@@ -1,31 +1,68 @@
 ---
 id: zalo-sidecar-watchdog
-title: Zalo sidecar watchdog (tự chạy lại)
+title: Zalo sidecar watchdog — tự khôi phục mỗi phút
 enabled: true
-owner: goal:zalo-connection-maintenance
+owner: goal:<GOAL-SLUG-CUA-DEPLOY>   # ← ĐỔI thành goal slug của lần deploy trên máy đích
 mode: task
 schedule:
   kind: interval
   timezone: Asia/Ho_Chi_Minh
-  at: 2026-11-09T12:08:43
   every: 1m
 timeout_secs: 300
-delivery:
-  - chat_id: 374e87a6-d491-4f97-973f-86b7af7a09b3
-metadata:
-  tags: [cron:automatic-interval-anchor]
-  originating_chat_context_json: '{"chat_id":"374e87a6-d491-4f97-973f-86b7af7a09b3","origin_provider":"main","chat_kind":"direct","event_kind":"message","require_mention":false,"device_id":"ed84e2e9db79f6a4"}'
-  presentation_locale: en-US
 ---
-Zalo sidecar watchdog (P7, file 16 trong run deploy 2anh-zalo-bot). Mỗi phút kiểm tra sidecar Zalo có còn sống không và khởi động lại khi nó thật sự dừng.
 
-Chạy: python3 ~/workspace/goals/zalo-connection-maintenance/hidden_files/zalo-watchdog.py
-Script tự làm mọi việc: kiểm tra /api/health, kiểm tra lại sau 15 giây nếu hỏng, khởi động lại bằng `node server.js` (tách hẳn khỏi tiến trình chạy), kiểm chứng đăng nhập + listener sau khi chạy lại, chống khởi động lặp (tối đa 3 lần/30 phút; nếu vừa khởi động lại dưới 90 giây trước thì chờ 20 giây kiểm tra lại rồi mới quyết — tránh khởi động chồng lên tiến trình vừa bật), ghi log vào hidden_files/zalo-watchdog-health.log. Script không bao giờ gửi tin Zalo. Nếu file zalo-watchdog.off tồn tại trong hidden_files thì script không làm gì (công tắc dừng hẳn).
+# ⚠️ FILE NÀY CHỈ LÀ BẢN MÔ TẢ — NÓ KHÔNG TỰ CHẠY
 
-Thời gian thật đã đo 09/11: mỗi lượt chạy mất ~30 giây (kiểm tra lại 15 giây + chờ chạy lại 12 giây), cộng thời gian khởi động agent và lượt chạy bị gộp khi dồn, nên từ lúc sidecar dừng tới lúc chạy lại xong khoảng 2–3 phút, không phải dưới 1 phút.
+Bài học sự cố 07/12/2026: một lần deploy mới chép repo về, cài service
+xong và tưởng watchdog "đã có" vì file này nằm trong `ops/crons/` —
+nhưng **không ai đăng ký nó thành cron thật trên Muse của máy đích**.
+Khi VM bị thay mới và unit systemd bị xoá, không có watchdog nào chạy
+để cài lại unit → sidecar chết hẳn, dashboard báo ECONNREFUSED kéo dài
+tới khi con người phát hiện thủ công.
 
-Nếu kết quả là "ok, không khởi động lại, trạng thái không đổi": kết thúc lượt chạy mà không gửi tin nhắn nào.
-Nếu sidecar đã dừng và watchdog đã khởi động lại thành công: gửi MỘT tin trong chat này (đã dừng lúc nào, đã chạy lại lúc nào, đăng nhập + listener đã nối lại).
-Nếu khởi động lại thất bại, hoặc vượt giới hạn số lần khởi động, hoặc phiên Zalo hết hạn (needs_relogin): báo ngay trong chat này, nói rõ cần người kiểm tra (phiên hết hạn thì phải quét QR lại, khởi động lại không sửa được).
-Cảnh báo Telegram chưa bật (chưa có token): script sẽ ghi "not_configured" — không báo lỗi về việc này, chỉ ghi chú khi có khởi động lại.
-Không sửa MEMORY.md. Không tạo file báo cáo cho từng lượt chạy. Không gửi gì lên Zalo.
+**Deploy chỉ hoàn tất khi agent trên máy đích đã:**
+1. Tạo cron thật bằng công cụ lịch của Muse với nội dung dưới đây
+   (owner = goal của lần deploy đó).
+2. Kiểm chứng bằng danh sách cron đang hoạt động — phải thấy job
+   `zalo-sidecar-watchdog` enabled, và chờ 1 lượt chạy đầu yên lặng
+   (sidecar khỏe → không có tin báo).
+
+## Nội dung job (điều chỉnh 2 đường dẫn cho máy đích)
+
+Watchdog cho Zalo sidecar (2anh-zalo-bot). Mỗi lượt chạy:
+
+1. Kiểm tra nhanh trước: `curl -s -m 5 http://127.0.0.1:3872/api/status`.
+   Nếu API phản hồi và status thuộc nhóm **đang chờ đăng nhập**
+   (`idle`, `scanned`, đang chờ QR — tài khoản chưa đăng nhập hoặc đang
+   quét dở), sidecar coi như ĐANG SỐNG: kết thúc im lặng, **KHÔNG chạy
+   script watchdog** (script coi chưa-đăng-nhập là không khỏe và sẽ
+   restart vô ích, làm mất phiên QR đang quét dở), KHÔNG gửi tin.
+2. Nếu API không phản hồi, hoặc đã đăng nhập nhưng listener mất kết
+   nối: chạy watchdog bằng lệnh (đổi `<HIDDEN_DIR>` thành thư mục
+   hidden_files của goal deploy trên máy đích — nơi giữ bản chính
+   `zalo-sidecar.service`, state và log của watchdog):
+   `ZALO_WATCHDOG_HIDDEN=<HIDDEN_DIR> python3 ~/workspace/zalo-bot-museai/ops/zalo-watchdog.py`
+   Script tự kiểm tra /api/health 2 lần cách 15 giây; nếu unit systemd
+   bị mất khỏi /etc (VM thay mới) thì tự cài lại từ bản chính trong
+   `<HIDDEN_DIR>` rồi enable + restart; chống restart lặp tối đa
+   3 lần/30 phút; ghi log vào `<HIDDEN_DIR>/zalo-watchdog-health.log`.
+   Nếu file `zalo-watchdog.off` tồn tại trong `<HIDDEN_DIR>` thì script
+   không làm gì (công tắc dừng hẳn — nhớ việc này khi ai đó đã dừng
+   sidecar có chủ đích).
+3. Cách báo cáo: sidecar khỏe hoặc đang chờ đăng nhập → kết thúc im
+   lặng. Đã restart thành công → gửi MỘT tin ngắn (đã dừng, đã chạy lại
+   lúc mấy giờ, trạng thái sau restart; nếu restart làm mất phiên QR
+   đang quét dở thì nói rõ cần quét lại). Restart thất bại, vượt giới
+   hạn restart, hoặc phiên Zalo hết hạn (`needsRelogin`) → báo ngay,
+   nói rõ cần người xử lý.
+   Không sửa MEMORY.md. Không tạo file báo cáo từng lượt. Không gửi
+   bất kỳ tin nào lên Zalo.
+
+## Ghi chú vận hành đã kiểm chứng
+
+- Lượt chạy mất ~30 giây khi phải restart (kiểm tra lại 15 giây + chờ
+  chạy lại 12 giây); từ lúc sidecar dừng tới lúc sống lại khoảng
+  2–3 phút, không phải dưới 1 phút.
+- Sau khi tài khoản đã đăng nhập, phiên nằm ở `data/session.json`
+  trong repo sidecar (trong home) — restart KHÔNG làm mất phiên, chỉ
+  phiên QR đang quét dở (chưa đăng nhập xong) mới mất.

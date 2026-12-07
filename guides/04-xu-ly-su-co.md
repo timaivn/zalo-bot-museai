@@ -65,6 +65,20 @@ trong hệ thống có thể bị mất theo — watchdog tự copy lại bản 
 thư mục home rồi bật lên (thời gian chết sau boot ~1–2 phút). Nếu sau
 boot 5 phút sidecar vẫn chưa lên thì nhờ Muse kiểm tra watchdog.
 
+**Trường hợp đã gặp thật (07/12/2026) — service mất VÀ không tự lên
+lại:** triệu chứng là `systemctl status zalo-sidecar` báo "Unit could
+not be found", dashboard báo ECONNREFUSED hàng giờ. Nguyên nhân không
+phải VM thay mới đơn thuần: lần deploy cho tài khoản mới **chưa từng
+đăng ký cron watchdog thành lịch thật** — file mô tả trong
+`ops/crons/` không tự chạy, nên khi unit bị xoá không có ai cài lại.
+Cách phân biệt với sidecar dừng thông thường: kiểm tra danh sách cron
+đang hoạt động trên Muse của máy — không thấy job
+`zalo-sidecar-watchdog` là đúng bệnh này. Cách chữa: chạy
+`ops/install-sidecar-service.sh` để cài lại unit ngay, rồi đăng ký bổ
+sung cron watchdog theo checklist ở file 01 §9 — chỉ cài lại unit mà
+không đăng ký watchdog là chữa triệu chứng, lần thay VM sau sẽ tái
+phát y hệt.
+
 ## 2. `/api/health` báo `degraded`
 
 Chữ `degraded` (sức khoẻ giảm) **là bình thường** trong các trường hợp
