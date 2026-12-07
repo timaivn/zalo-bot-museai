@@ -1,5 +1,40 @@
 # CHANGELOG — Guide Zalo Bot MuseAI (bản 09/11/2026 → bản cập nhật 06/12/2026)
 
+## Bổ sung 07/12/2026 — lỗi đã gặp (file 08)
+
+- Thêm file `08-loi-da-gap-va-cach-khac-phuc.md`: ghi lại các lỗi thật
+  đã xảy ra với sidecar Zalo trên VM MuseAI (ghi nhận tới 07/12/2026),
+  mỗi lỗi có triệu chứng, thời gian/bằng chứng trong log, nguyên nhân
+  (ghi rõ [CHƯA XÁC MINH] khi chưa đủ bằng chứng), cách khắc phục đã
+  áp dụng, cách phòng tránh và trạng thái. Gồm: sidecar rớt tiến trình
+  lặp lại khoảng 2 giờ/lần (đếm từ log watchdog: 04/12: 20 lần `down`,
+  05/12: 11, 06/12: 12, 07/12: 11 — trong đó 9 lần rớt tiến trình +
+  2 lần `needs_relogin`); watchdog báo `restart_failed` giả do cửa sổ
+  kiểm chứng 12 giây ngắn hơn thời gian khởi động lạnh 40–60 giây
+  (nguyên nhân đã xác minh trong code); phiên chập chờn 07/12
+  20:19–20:20 (`KICKOUT_BY_WORKER` mã 3003 lúc 20:18:03 rồi tự hồi
+  phục 20:20:45 không cần QR, tiền lệ 11/11); mã QR 18005 lúc ~11:08
+  ngày 07/12 (sidecar không sinh QR nào trong khung 09:00–11:10 nên
+  mã quét không phải của sidecar này); lỗi deploy của Minh Tuấn
+  ("Nó vẫn báo thế" — nội dung lỗi chính xác chưa xác định, không
+  đoán); đồng bộ thư mục thất bại 01/12 do phiên chết từ 30/11
+  (watchdog 01/12: `down` 1159, `restart_failed` 121, `needs_relogin`
+  88); và 3 điểm yếu thiết kế đã biết (cửa sổ kiểm chứng 12 giây,
+  poll inbox không kiểm tra `zalo.status`/listener, sidecar có thể
+  boot không phiên trong khi `needsRelogin=false`) — cả 3 chỉ là đề
+  xuất, chưa duyệt sửa, chưa sửa code. Phát hiện mới trong quá trình
+  điều tra: tiến trình chưa bao giờ chết vì lỗi code (toàn bộ bẫy
+  crash không có `uncaughtException` nào, không lần thoát nào mã khác
+  0); 5/9 lần rớt ngày 07/12 có dòng bẫy SIGTERM tới cùng giây với
+  listener rớt mã 1006, 4/9 lần còn lại không để lại dòng bẫy nào —
+  người gửi SIGTERM chưa tìm ra (đã loại trừ watchdog, zca-js, code
+  sidecar, systemd timer/cron khác), nguyên nhân gốc rớt tiến trình
+  vẫn [CHƯA XÁC MINH].
+- `guides/README.md`: thêm file 08 vào mục lục + mục "Đọc thế nào".
+- Không ghi mật khẩu, token, OTP, số điện thoại thật hay UID khác
+  ngoài UID tài khoản đã công khai trong tài liệu repo; không bịa số
+  liệu, ngày giờ hay nguyên nhân.
+
 ## Bổ sung 07/12/2026
 
 - Thêm file `06-build-va-cai-zca-2.4.md`: hướng dẫn build zca-js từ

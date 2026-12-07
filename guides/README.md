@@ -66,6 +66,13 @@ ghi rõ `[CHƯA KIỂM CHỨNG]`, không bịa số liệu.
    Triển khai cho nhiều tài khoản Zalo (mỗi VM một tài khoản): code thì
    chung, cấu hình thì riêng — 5 bước cho mỗi tài khoản mới, checklist,
    và những thứ không bao giờ copy từ VM cũ sang.
+8. [`08-loi-da-gap-va-cach-khac-phuc.md`](08-loi-da-gap-va-cach-khac-phuc.md) —
+   Lỗi đã gặp thật và cách khắc phục (ghi nhận tới 07/12/2026): sidecar
+   rớt khoảng 2 giờ/lần, watchdog báo `restart_failed` giả, phiên chập
+   chờn tự hồi phục, mã QR 18005, lỗi deploy của Minh Tuấn, đồng bộ
+   thư mục thất bại 01/12, và 3 điểm yếu thiết kế đã biết (chưa duyệt
+   sửa). Mỗi lỗi có triệu chứng, bằng chứng trong log, nguyên nhân
+   (ghi rõ [CHƯA XÁC MINH] khi chưa đủ bằng chứng) và trạng thái.
 
 ## Đọc thế nào
 
@@ -73,6 +80,8 @@ ghi rõ `[CHƯA KIỂM CHỨNG]`, không bịa số liệu.
 - Triển khai thêm tài khoản Zalo khác: đọc file 07.
 - Chỉ muốn dùng hàng ngày: đọc file 02 (đăng nhập) và file 03 (dashboard).
 - Gặp sự cố: mở file 04, tìm đúng triệu chứng.
+- Muốn xem lại các lỗi đã từng xảy ra (có log + giờ cụ thể, nguyên nhân
+  nào còn chưa xác minh): mở file 08.
 - Trước khi làm gì "lạ" (gửi tin thật, đổi cấu hình, chia sẻ): đọc file 05 trước.
 
 ## Nguồn kiểm chứng
