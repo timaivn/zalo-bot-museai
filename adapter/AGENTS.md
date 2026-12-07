@@ -84,6 +84,76 @@ workspace: `~/workspace/AGENTS.md`.
 - Folder này **không phải repo git** — không có commit/push ở đây. Đừng commit repo
   sidecar khi chưa được người dùng yêu cầu rõ ràng (code sửa ở đó hiện chưa commit).
 
+## Trạng thái repo + triển khai nhiều tài khoản (cập nhật 07/12/2026)
+
+- Repo `timaivn/zalo-bot-museai` (private): HEAD `0446cc06` (07/12 20:37),
+  128 file. Ba commit ngày 07/12: `f52edfe8` (11:24, hướng dẫn build/cài
+  zca-js 2.4, `guides/06-build-va-cai-zca-2.4.md`), `3dc554a5` (11:54,
+  hướng dẫn triển khai nhiều tài khoản `guides/07-...` + script
+  `ops/setup-new-account.sh`, 5/5 blob SHA khớp sau khi đẩy) và `0446cc06`
+  (20:37, nhật ký lỗi đã gặp `guides/08-loi-da-gap-va-cach-khac-phuc.md` +
+  cập nhật `guides/README.md` + `guides/CHANGELOG.md`, 3/3 blob SHA khớp
+  sau khi đẩy).
+- Vụ gộp 07/12: đợt đẩy 11:54 suýt ghi đè commit 11:24 (cùng sửa 3 file,
+  cùng muốn tên `guides/06-...`) — đã dừng lại, gộp tay, đổi hướng dẫn
+  của đợt này thành `guides/07-...`. Bài học: **trước mỗi lần đẩy, kiểm
+  tra lại HEAD remote** (đợt đó HEAD đã đổi `34c09dc5` → `f52edfe8`
+  trong lúc chuẩn bị); không đẩy khi 1 trong 5 file đã lệch khỏi sync
+  base mà chưa gộp.
+- Staging local hiện thiếu 1 file chỉ có trên remote:
+  `guides/06-build-va-cai-zca-2.4.md` — kéo về ở lần đồng bộ sau, đừng
+  đẩy snapshot toàn bộ từ staging khi chưa kéo.
+- Triển khai nhiều tài khoản: code không gắn với tài khoản nào; mỗi VM
+  một tài khoản; `.env` + QR + allowlist làm mới cho mỗi tài khoản (xem
+  CONTEXT.md mục "Triển khai nhiều tài khoản").
+- Drift cố ý KHÔNG đồng bộ (giữ nguyên khi sửa file này):
+  `CONNECTOR.md:154` bản live giữ ví dụ SĐT thật, bản repo giữ số giả
+  `0912345678` (không đẩy SĐT thật lên repo); `ops/sync-directory.mjs`
+  và `ops/zalo-sidecar.service` bản repo là bản portable (biến môi
+  trường `ZALO_SIDECAR_DIR` / placeholder `/path/to/...`), bản live giữ
+  đường dẫn cứng của VM này.
+- File này trong staging là bản sẽ đẩy lên repo ở lần push sau (cần duyệt
+  riêng). Bản live trong `~/workspace/custom-connectors/custom.zalo-sidecar/`
+  giữ đồng bộ nội dung với bản này.
+
+## Lỗi vận hành đã biết + cách xử lý (cập nhật 07/12/2026)
+
+Chi tiết đầy đủ + bằng chứng log: `guides/08-loi-da-gap-va-cach-khac-phuc.md`.
+Mục này chỉ ghi quy tắc xử lý ngắn gọn cho agent.
+
+- **Sidecar rớt tiến trình ~2 giờ/lần** (04/12: 20 lần `down`, 05/12: 11,
+  06/12: 12, 07/12: 9 lần rớt + 2 lần chập chờn phiên). Mọi lần đều tự hồi
+  phục trong 1–2,5 phút nhờ systemd `Restart=always` + watchdog 1 phút,
+  **không mất phiên, không mất tin**. Quy tắc: chờ, không can thiệp tay.
+  Nguyên nhân gốc **CHƯA XÁC MINH** — tiến trình chưa bao giờ chết vì lỗi
+  code (0 `uncaughtException` trong 286 dòng bẫy crash 01–07/12); 5/9 lần
+  rớt 07/12 có SIGTERM tới cùng giây với listener rớt mã 1006, người gửi
+  chưa tìm ra.
+- **`restart_failed` thường là GIẢ.** Watchdog chờ kiểm chứng có 12 giây
+  (`RESTART_VERIFY_WAIT_SECS = 12`) trong khi sidecar khởi động lạnh +
+  nối listener mất 40–60 giây. Thấy `restart_failed` thì **đừng khởi động
+  lại bằng tay thêm** — chờ ~1 phút, sidecar tự lên (`recovered`).
+- **`needsRelogin=true` có thể tự hết — đừng vội quét QR.** Đã tự hết 2
+  lần không cần QR (11/11: 6 lần rồi hồi phục; 07/12 20:19–20:20: 2 lần
+  rồi `recovered` 20:20:45). Quy tắc: chờ 2–5 phút, kiểm tra lại; sau 5
+  phút vẫn `true` mới quét QR theo `guides/02`. Ngược lại, **đừng tin
+  tuyệt đối `needsRelogin=false`**: ngày 01/12 sidecar chạy idle "điếc"
+  cả ngày (phiên chết từ 30/11 ~16:27) mà trường này có lúc vẫn `false`.
+  Kiểm tra phiên thật bằng `/api/status` có `user_id` không.
+- **Mã QR 18005** ("không hợp lệ hoặc đã hết hạn"): mã QR đăng nhập chỉ
+  sống ~1 phút. Nếu sidecar không sinh QR nào trong khung giờ đó thì mã
+  đã quét không phải của sidecar này — đừng quét lại sidecar. Tải lại
+  trang đăng nhập, quét mã mới ngay trong 1 phút.
+- **Tín hiệu sống thật là listener `connected`**, không phải chữ
+  `degraded`/`ok` trong health, cũng không phải HTTP 200 của
+  `/api/health`. `poll-inbox.py` hiện chỉ kiểm tra HTTP 200, không đọc
+  `zalo.status`/listener — sidecar "điếc" mà poll vẫn tưởng ổn (điểm yếu
+  đã biết, chưa duyệt sửa).
+- Ba điểm yếu thiết kế đã biết (chưa duyệt sửa): cửa sổ kiểm chứng
+  watchdog 12 giây; poll không kiểm tra trạng thái Zalo thật; sau restart
+  sidecar có thể chạy không phiên trong khi `needsRelogin=false`. Đề xuất
+  sửa xem `guides/08` mục 7.
+
 ## Boundaries
 
 - ✅ Always: đọc `CONTEXT.md` trước khi đặt tên hay sửa logic; kiểm chứng bằng

@@ -19,7 +19,7 @@ Ngôn ngữ domain của folder này. AGENTS.md là SSOT cho cách làm việc; 
 
 ## Invariants (luôn đúng)
 
-- Adapter có **41 công cụ BẬT** (v1.4, đợt 1+2, 10/11/2026: 22 đọc + `zalo_send_text` + 11 tương tác/nhắc việc/poll + 7 tra cứu) và **4 công cụ TẮT** (`zalo_send_voice` + 3 tạo file). Mở một công cụ không phải là chạy nó.
+- Adapter có **54 công cụ, KHÔNG công cụ nào tắt** (v1.7, 11/11/2026: 22 đọc + gửi chữ/thoại/kết bạn + 11 tương tác/nhắc việc/poll + 3 tạo file/media + 7 tra cứu công khai + KB + 2 toggle cài đặt + 5 hàng chờ duyệt). Mở một công cụ không phải là chạy nó.
 - Health `degraded` là **bình thường khi rảnh** (0 bridge client đang nối); `healthy` chỉ khi có ≥1 bridge client đang nối. Đừng đọc `degraded` như "sidecar hỏng".
 - Guard **chỉ chặn gửi**; công cụ đọc không qua guard — trừ 3 tool đọc qua `handleInteraction` (`zalo_list_reminders`, `zalo_get_poll` và mọi tool P2.2/P2.3) vẫn qua guard nên tiêu 1 token nhịp gửi.
 - Cầu nối chỉ mở sau khi đăng nhập; client không gửi `ping` bị đóng sau 15 giây.
@@ -29,8 +29,46 @@ Ngôn ngữ domain của folder này. AGENTS.md là SSOT cho cách làm việc; 
 - `zalo_web_search` thử **Bing trước**, DuckDuckGo lite chỉ dự phòng — dòng mô tả trong `server.mjs` ghi "DuckDuckGo lite" đã cũ.
 - Lịch sử tin đọc từ kho SQLite; `getGroupChatHistory` live lỗi phía Zalo nên không dùng.
 - **Đọc kho SQLite trực tiếp (v1.4):** các tool đọc mới đọc `data/zalo.sqlite` ở chế độ chỉ đọc (`bin/store.mjs`, sqlite3 CLI URI `mode=ro`); chỉ `zalo_update_thread_memory` ghi — duy nhất bảng `thread_memory`. Adapter vẫn không đọc/ghi `.env`, session hay log của sidecar.
-- **Công cụ tương tác đã mở (v1.4, đều qua guard):** ghim (`zalo_pin_conversation`), tắt tiếng (`zalo_set_mute`), typing/seen/reaction, nhắc việc, poll. Vẫn đóng: thu hồi, khóa poll, đổi tên nhóm, thêm/bớt thành viên, tạo nhóm, kết bạn (`ZALO_FRIEND_TOOLS` không có trong `.env`).
+- **Công cụ tương tác đã mở (v1.7, đều qua guard):** ghim (`zalo_pin_conversation`), tắt tiếng (`zalo_set_mute`), typing/seen/reaction, nhắc việc, poll, kết bạn (`zalo_send_friend_request`, mở 11/11/2026, `ZALO_FRIEND_TOOLS=true` trong `.env` sidecar). Vẫn đóng: thu hồi, khóa poll, đổi tên nhóm, thêm/bớt thành viên, tạo nhóm.
 - Nhóm Tesst là nhóm duy nhất trong allowlist gửi mặc định (`ZALO_SEND_GROUP_ALLOWLIST` đổi được bằng biến môi trường).
+
+## Triển khai nhiều tài khoản (07/12/2026)
+
+- **Một VM = một tài khoản Zalo.** Mỗi sidecar chỉ giữ một phiên đăng nhập (`data/session.json`). Code adapter/dashboard/ops không gắn với tài khoản nào.
+- Cái riêng của mỗi tài khoản chỉ có 3 thứ, đều ngoài code: `.env` (bridge token + `ZALO_ALLOWED_USERS` + allowlist nhóm), `session.json`, kho `data/zalo.sqlite`.
+- **Không bao giờ copy từ VM cũ sang VM mới:** `session.json`, `.env`, `zalo.sqlite`, `docs-museai/` (chứa UID/tên thật của chủ cũ).
+- Tài khoản mới quét QR bằng điện thoại của chính chủ tài khoản đó. Script `ops/setup-new-account.sh` (repo `timaivn/zalo-bot-museai`) tạo `.env` mới: sinh token `openssl rand -hex 32`, hỏi UID + ID nhóm kiểm thử, quyền 0600, từ chối ghi đè.
+- Allowlist nhóm gửi mặc định chỉ nhóm Tesst (id `6387627562054942050`) — nhóm của tài khoản đầu tiên. Tài khoản mới phải đổi `ZALO_SEND_GROUP_ALLOWLIST` sang nhóm kiểm thử của nó, nếu không mọi lệnh gửi bị chặn `guard: group_not_allowed`.
+- Chi tiết đầy đủ: `guides/07-trien-khai-nhieu-tai-khoan-zalo.md` trong repo `timaivn/zalo-bot-museai` (HEAD `0446cc06`, 07/12/2026).
+
+## Sự cố vận hành đã biết (07/12/2026)
+
+Chi tiết đầy đủ + bằng chứng log: `guides/08-loi-da-gap-va-cach-khac-phuc.md`
+trong repo. Mục này chỉ ghi cái luôn đúng để agent sau không kết luận sai.
+
+- **Sidecar rớt tiến trình ~2 giờ/lần, luôn tự hồi phục** trong 1–2,5 phút
+  (systemd `Restart=always` + watchdog 1 phút). Rớt tiến trình **chưa từng
+  làm mất phiên đăng nhập hay mất tin nhắn** — tin trong lúc rớt vào lại
+  khi listener nối lại.
+- **`restart_failed` của watchdog thường là giả**: cửa sổ kiểm chứng sau
+  restart chỉ 12 giây, ngắn hơn thời gian khởi động lạnh + nối listener
+  (40–60 giây). `restart_failed` rồi `recovered` ~1 phút sau là mẫu bình
+  thường, không phải restart hỏng.
+- **`needsRelogin` không đáng tin tuyệt đối, cả hai chiều.** Nó có thể
+  tự bật rồi tự tắt không cần QR (đã xảy ra 11/11 và 07/12 20:19–20:20,
+  lần sau `recovered` 20:20:45). Ngược lại nó có thể báo `false` trong
+  khi phiên đã chết (01/12: sidecar idle "điếc" cả ngày, phiên chết từ
+  30/11 ~16:27). Phiên sống thật = `/api/status` có `user_id` + listener
+  `connected`.
+- **Mã QR đăng nhập Zalo chỉ sống ~1 phút.** Lỗi 18005 ("không hợp lệ
+  hoặc đã hết hạn") thường là quét chậm, quét ảnh cũ, hoặc quét nhầm mã
+  QR cá nhân / mã của sidecar khác — không tự kết luận sidecar này bị
+  đăng xuất.
+- **Nguyên nhân gốc của các lần rớt tiến trình CHƯA XÁC MINH.** Tiến
+  trình chưa bao giờ chết vì lỗi code (0 `uncaughtException` /
+  `unhandledRejection`, 0 lần thoát mã khác 0 trong bẫy crash 01–07/12).
+  5/9 lần rớt 07/12 có SIGTERM tới cùng giây với listener rớt mã 1006;
+  người gửi SIGTERM chưa tìm ra.
 
 ## Boundaries (ai sở hữu gì)
 
@@ -41,7 +79,7 @@ Ngôn ngữ domain của folder này. AGENTS.md là SSOT cho cách làm việc; 
 - **`bin/interactions.mjs`** (v1.4): sở hữu 11 tool tương tác/nhắc việc/poll (P2.1 quote/mention, P2.2, P2.3) + `handleInteraction` (guard trước mọi lệnh cầu).
 - **`bin/lookup.mjs`**: sở hữu 7 công cụ tra cứu công khai, gọi thẳng API/web công khai, không qua Zalo, không khoá.
 - **`bin/client.py`**: sở hữu allowlist (`ALLOWED_TOOLS`) và việc spawn server. Mỗi lần gọi là một phiên mới, không daemon, không lưu trạng thái.
-- **`bin/make_file.py` / `bin/pdf_tool.py`**: wrapper tạo file, đang TẮT, không được gọi từ đâu.
+- **`bin/make_file.py` / `bin/pdf_tool.py`**: wrapper tạo file, đã mở (v1.6, 11/11/2026).
 - **Repo sidecar** (`~/workspace/tools/repos/2anh-zalo-bot/`): sở hữu phiên đăng nhập, listener, kho SQLite, `.env`. Folder này không sửa code sidecar, không đọc/ghi `.env`, session hay log của sidecar (chỉ đọc kho SQLite ở chế độ chỉ đọc + ghi bảng `thread_memory`).
 
 ## Out of scope (folder này cố tình KHÔNG làm)
