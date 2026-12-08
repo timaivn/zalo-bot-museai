@@ -31,8 +31,10 @@ Rules (approved in P7; user said "Duyet P7" 12:01 09/11):
     the unit reinstalled from home first if /etc lost it. If systemctl
     fails, fall back to spawning `node server.js` detached
     (start_new_session=True), same command as the manual restarts.
-    Then wait 12s and verify /api/status logged-in + listener
-    connected before reporting success.
+    Then wait 60s and verify /api/status logged-in + listener
+    connected before reporting success. (Was 12s until 08/12: the
+    cold start + listener connect takes 40-60s, so the 12s verify
+    kept reporting false restart_failed.)
   - Anti-loop: at most 3 restarts in 30 minutes. Over the limit ->
     do NOT restart, log "rate_limited" and report it (a human has
     to look). NOTE: there is deliberately NO minimum delay between
@@ -103,7 +105,7 @@ UNIT_HOME = HIDDEN / "zalo-sidecar.service"
 UNIT_SYSTEM = Path("/etc/systemd/system/zalo-sidecar.service")
 HEALTH_TIMEOUT = 5
 RECHECK_WAIT_SECS = 15
-RESTART_VERIFY_WAIT_SECS = 12
+RESTART_VERIFY_WAIT_SECS = 60
 MAX_RESTARTS_PER_WINDOW = 3
 RESTART_WINDOW_SECS = 30 * 60
 HEARTBEAT_SECS = 60 * 60

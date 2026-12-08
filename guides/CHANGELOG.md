@@ -1,4 +1,31 @@
-# CHANGELOG — Guide Zalo Bot MuseAI (bản 09/11/2026 → bản cập nhật 06/12/2026)
+# CHANGELOG — Guide Zalo Bot MuseAI (bản 09/11/2026 → bản cập nhật 08/12/2026)
+
+## Bổ sung 08/12/2026 — nâng cấp full quyền gửi, phương án B (file 09)
+
+- Thêm file `09-nang-cap-full-quyen-gui-phuong-an-b.md`: nâng cấp adapter v1.7 → v1.8
+  (54 → 79 công cụ) theo phương án B user duyệt 06:56 08/12 — mở 24 chức năng tầng 1
+  (quản lý nhóm, poll/ghi chú, sticker/link/chuyển tiếp/cloud, hồ sơ, chấp nhận kết bạn,
+  đọc lịch sử nhóm live) + thu hồi tin; allowlist gửi mở hết mọi nhóm
+  (`ZALO_SEND_GROUP_ALLOWLIST=*`); vẫn duyệt từng nội dung trước khi gửi; KHÔNG mở
+  tầng 2, KHÔNG gửi hàng loạt, KHÔNG tự gửi.
+- Sửa 2 điểm yếu nền trong guides/08 mục 7.1/7.2 (đã duyệt sửa trước khi mở rộng):
+  `RESTART_VERIFY_WAIT_SECS` 12 → 60 giây trong `zalo-watchdog.py` (cả bản repo `ops/`
+  và bản live); `poll-inbox.py` kiểm tra thêm `zalo.status == logged-in` + listener
+  `connected`, không chỉ HTTP 200. Điểm 7.3 (boot không phiên mà `needsRelogin=false`)
+  vẫn chưa sửa.
+- Kiểm chứng 08/12: `list-tools` đúng 79 (staging + live); test đơn vị live 99/99 PASS
+  (gồm `group-tools` 29/29 mới và `guard` 9/9 mới, trong đó có allowlist `*`);
+  `node --check` PASS 11 file `.mjs`; gọi thử chỉ-đọc `zalo_get_status` + xem thành
+  viên chờ duyệt nhóm Tesst OK. `zalo_get_group_chat_history` gọi live lỗi phía Zalo
+  2/2 lần (ghi nhận, giữ tool). Không gửi tin thật nào trong đợt này — test gửi thật
+  cần duyệt riêng.
+- Phát hiện khi review (chưa sửa): sidecar live vẫn chạy `zca-js` 2.3.0 trong khi guide 06
+  nói đã lên 2.4 (không có thư mục `vendor/`); script mới `ops/install-sidecar-service.sh`
+  mặc định đọc unit tại `~/workspace/zalo-bot-museai/ops-state/` — thư mục này không tồn
+  tại, bản chính thật ở `hidden_files/zalo-sidecar.service`.
+- `guides/README.md`: thêm file 09 vào mục lục + mục "Đọc thế nào".
+- Không ghi mật khẩu, token, OTP, số điện thoại thật hay UID khác ngoài UID tài khoản
+  đã công khai trong tài liệu repo; không bịa số liệu, ngày giờ hay nguyên nhân.
 
 ## Bổ sung 07/12/2026 — lỗi đã gặp (file 08)
 

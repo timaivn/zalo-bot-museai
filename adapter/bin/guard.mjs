@@ -16,6 +16,8 @@
  *    `ZALO_ALLOWED_USERS` (mục đầu).
  * 2. Nhóm: chỉ nhóm nằm trong danh sách cho phép gửi (mặc định chỉ nhóm
  *    Tesst; đổi bằng `ZALO_SEND_GROUP_ALLOWLIST`, dạng "id1,id2").
+ *    Giá trị đặc biệt `*` = mở hết mọi nhóm (phương án B, duyệt 08/12:
+ *    full quyền gửi, vẫn duyệt từng nội dung trước khi gửi).
  * 3. Nhắn riêng (threadType 0): bot = tài khoản cá nhân của chính chủ
  *    nhân nên mọi DM đều là hội thoại riêng CỦA CHỦ — qua kiểm tra
  *    thread, nhưng vẫn qua nhịp + chống nhắn dồn, và mọi tin gửi thật
@@ -87,7 +89,8 @@ export function createSendGuard({
     if (tt !== 0 && tt !== 1) {
       throw new Error('guard: bad_thread_type — threadType phai la 0 (rieng) hoac 1 (nhom)');
     }
-    if (tt === 1 && !groupAllowlist.has(tid)) {
+    // '*' trong allowlist = mo het moi nhom (phuong an B, duyet 08/12).
+    if (tt === 1 && !groupAllowlist.has('*') && !groupAllowlist.has(tid)) {
       throw new Error('guard: group_not_allowed — nhom chua duyet gui (chi nhom trong danh sach cho phep)');
     }
     if (tt === 0 && dmAllowlist && !dmAllowlist.has(tid)) {

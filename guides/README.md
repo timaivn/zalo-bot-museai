@@ -73,6 +73,10 @@ ghi rõ `[CHƯA KIỂM CHỨNG]`, không bịa số liệu.
    thư mục thất bại 01/12, và 3 điểm yếu thiết kế đã biết (chưa duyệt
    sửa). Mỗi lỗi có triệu chứng, bằng chứng trong log, nguyên nhân
    (ghi rõ [CHƯA XÁC MINH] khi chưa đủ bằng chứng) và trạng thái.
+9. [`09-nang-cap-full-quyen-gui-phuong-an-b.md`](09-nang-cap-full-quyen-gui-phuong-an-b.md) —
+   Nâng cấp adapter lên full quyền gửi, phương án B (08/12/2026): mở 24 chức năng
+   tầng 1 + thu hồi tin, allowlist mở hết mọi nhóm, vẫn duyệt từng nội dung trước
+   khi gửi; sửa 2 điểm yếu nền 7.1/7.2; những gì KHÔNG mở và cách test.
 
 ## Đọc thế nào
 
@@ -82,6 +86,8 @@ ghi rõ `[CHƯA KIỂM CHỨNG]`, không bịa số liệu.
 - Gặp sự cố: mở file 04, tìm đúng triệu chứng.
 - Muốn xem lại các lỗi đã từng xảy ra (có log + giờ cụ thể, nguyên nhân
   nào còn chưa xác minh): mở file 08.
+- Muốn biết adapter đang mở tới đâu, gửi được những gì, giới hạn nào còn lại:
+  mở file 09.
 - Trước khi làm gì "lạ" (gửi tin thật, đổi cấu hình, chia sẻ): đọc file 05 trước.
 
 ## Nguồn kiểm chứng
@@ -95,7 +101,7 @@ ghi rõ `[CHƯA KIỂM CHỨNG]`, không bịa số liệu.
   bản v2.66.1), đọc trực tiếp `server.js`, `control-api.js`,
   `hermes-bridge.js`, `qr-login.js`, `package.json`, `.env.example`.
 - Adapter: `../adapter/`
-  (`CONNECTOR.md`, v1.7, 54 công cụ).
+  (`CONNECTOR.md`, v1.8, 79 công cụ).
 - Trạng thái live đo 06/12/2026: sidecar chạy qua systemd, `/api/health`
   trả `logged-in`, health `degraded` (bình thường khi idle), listener
   `connected`, không cần đăng nhập lại.

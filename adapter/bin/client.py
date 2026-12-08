@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stdio MCP client for the Zalo sidecar adapter (v1.7).
+"""Stdio MCP client for the Zalo sidecar adapter (v1.8).
 
 Route (local only, no account, no network beyond this VM):
 
@@ -15,16 +15,15 @@ Route (local only, no account, no network beyond this VM):
     -> zca-js -> Zalo (personal account, logged in 2026-11-09 01:23)
 
 Shape mirrors the other custom MCP clients: `list-tools` and
-`call-tool`, with an allowlist gate. v1.7 has 54 tools (22 read +
-`zalo_send_text` + `zalo_send_voice` + `zalo_send_friend_request` +
-11 interaction/reminder/poll + 3 file/media + 7 public lookup +
-`zalo_search_kb` + 2 settings + 5 pending-reply): this client refuses
-any name outside the 54 allowed tools before spawning the server, so
-a tool can neither be listed nor smuggled in through a facade (there
-is no facade tool in this server). The 4 send/file tools that were
-prepared but disabled in v1.4 (`zalo_send_voice`, `zalo_make_file`,
-`zalo_pdf`, `zalo_media`) were opened 11/11/2026, each with its own
-separate user approval.
+`call-tool`, with an allowlist gate. v1.8 has 79 tools (54 cua v1.7 +
+24 quan ly nhom/poll/ghi chu/gui/ho so/ket ban/lich su live
+(bin/group-tools.mjs) + 1 thu hoi tin qua Control API /recall):
+this client refuses any name outside the allowed tools before spawning
+the server, so a tool can neither be listed nor smuggled in through a
+facade (there is no facade tool in this server). The 4 send/file tools
+that were prepared but disabled in v1.4 (`zalo_send_voice`,
+`zalo_make_file`, `zalo_pdf`, `zalo_media`) were opened 11/11/2026,
+each with its own separate user approval.
 Enabling a NEW tool needs a separate user approval naming the exact
 tool; then the name goes into the server TOOLS list AND this allowlist.
 
@@ -103,6 +102,33 @@ ALLOWED_TOOLS = {
     "zalo_claim_pending_reply",
     "zalo_decide_pending_reply",
     "zalo_expire_pending_replies",
+    # Dot B (08/12/2026): 24 tool quan ly nhom / poll / ghi chu / gui /
+    # ho so / ket ban / lich su live (bin/group-tools.mjs) + 1 thu hoi tin.
+    "zalo_change_group_name",
+    "zalo_add_user_to_group",
+    "zalo_remove_user_from_group",
+    "zalo_add_group_deputy",
+    "zalo_remove_group_deputy",
+    "zalo_get_pending_group_members",
+    "zalo_review_pending_member",
+    "zalo_enable_group_link",
+    "zalo_disable_group_link",
+    "zalo_get_group_link_detail",
+    "zalo_create_group",
+    "zalo_invite_user_to_groups",
+    "zalo_join_group_link",
+    "zalo_lock_poll",
+    "zalo_add_poll_options",
+    "zalo_create_note",
+    "zalo_send_sticker",
+    "zalo_send_link",
+    "zalo_forward_message",
+    "zalo_get_cloud_message",
+    "zalo_update_profile_bio",
+    "zalo_update_active_status",
+    "zalo_accept_friend_request",
+    "zalo_get_group_chat_history",
+    "zalo_recall_message",
 }
 PROTOCOLS = {"2025-11-25", "2025-06-18", "2025-03-26"}
 CALL_TIMEOUT_SECS = 90
@@ -231,7 +257,7 @@ def main():
             parser.error("arguments must be a JSON object")
         if args.name not in ALLOWED_TOOLS:
             parser.error(
-                "Tool refused by this client: not in the allowlist (v1.7: 54 tools). Disabled send/file tools need a separate "
+                "Tool refused by this client: not in the allowlist (v1.8: 79 tools). Disabled send/file tools need a separate "
                 "user approval naming the exact tool and task before their name is added."
             )
     client = Client()

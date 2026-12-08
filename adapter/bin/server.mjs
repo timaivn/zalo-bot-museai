@@ -2,6 +2,11 @@
 /**
  * MCP server (stdio) bọc cầu WebSocket của sidecar Zalo 2anh.
  *
+ * v1.8 (08/12/2026, dot B): 79 cong cu — v1.7 (54) + 25 tool moi: 24
+ * quan ly nhom / poll / ghi chu / gui / ho so / ket ban / lich su live
+ * (bin/group-tools.mjs) + 1 thu hoi tin (zalo_recall_message, qua Control
+ * API POST /recall). 14 ham dangerous trong dot nay bat buoc
+ * `confirmed=true` (theo zalo-policy.js cua cau noi).
  * v1.7 (11/11/2026, đợt 3): 54 công cụ — v1.6 (46) + 8 tool mới: P3.4
  * `zalo_search_kb`; P3.9 `zalo_get_settings`/`zalo_set_settings`; P3.3
  * `zalo_create_pending_reply`/`zalo_list_pending_replies`/
@@ -60,6 +65,7 @@ import WebSocket from 'ws';
 import { createSendGuard } from './guard.mjs';
 import { sanitizeText } from './sanitize.mjs';
 import { INTERACTION_TOOLS, handleInteraction, buildQuote, resolveMention } from './interactions.mjs';
+import { GROUP_TOOLS, handleGroupTools } from './group-tools.mjs';
 import { KB_TOOLS, handleKb } from './kb.mjs';
 import { SETTINGS_TOOLS, handleSettings } from './settings.mjs';
 import { PENDING_TOOLS, handlePending } from './pending.mjs';
@@ -460,14 +466,33 @@ async function httpJson(path) {
   return res.json();
 }
 
-// Control API (/control/*) cần Bearer token — chỉ gọi phía máy chủ, token
-// không bao giờ rời tiến trình này.
+// Control API (/control/*) can Bearer token — chi goi phia may chu, token
+// khong bao gio roi tien trinh nay.
 async function httpControlJson(path) {
   const res = await fetch(`http://127.0.0.1:${ZCA_PORT}${path}`, {
     headers: { Authorization: `Bearer ${BRIDGE_TOKEN}` },
     signal: AbortSignal.timeout(30_000),
   });
   if (!res.ok) throw new Error(`HTTP ${path} tra ${res.status}`);
+  return res.json();
+}
+
+// POST len Control API (vd. /recall) — giong httpControlJson nhung co body JSON.
+async function httpControlPost(path, body) {
+  const res = await fetch(`http://127.0.0.1:${ZCA_PORT}${path}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${BRIDGE_TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!res.ok) {
+    let detail = '';
+    try {
+      const j = await res.json();
+      detail = j?.error ? `: ${j.error}` : '';
+    } catch { /* giu nguyen thong bao HTTP */ }
+    throw new Error(`HTTP ${path} tra ${res.status}${detail}`);
+  }
   return res.json();
 }
 
@@ -919,8 +944,27 @@ const TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'zalo_recall_message',
+    description: 'Thu hoi mot tin Zalo DO CHINH TAI KHOAN BOT GUI (qua Control API POST /recall cua sidecar, lenh undo). BAT BUOC confirmed=true; qua guard + luat cung P3.2 (phai doc lich su thread truoc). GIOI HAN: lenh send cua cau noi KHONG tra msgId, nen tool nay KHONG tu lay duoc msgId — bat buoc nguoi dung cung cap ca msgId VA cliMsgId (ca hai la chu so, lay tu tin tho trong lich su, vd. tin tra ve tu zalo_get_history); thieu mot trong hai thi khong thu hoi duoc. Chi thu hoi duoc tin cua chinh bot, khong thu hoi tin nguoi khac; nguoi nhan co the da doc truoc khi thu hoi.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        threadId: { type: 'string', description: 'ID nhom hoac ID nguoi chat chua tin can thu hoi' },
+        threadType: { type: 'integer', description: '0 = nhan rieng, 1 = nhom', enum: [0, 1] },
+        msgId: { type: 'string', description: 'msgId cua tin can thu hoi (chu so; lenh send khong tra msgId nen phai lay tu lich su tin tho)' },
+        cliMsgId: { type: 'string', description: 'cliMsgId cua tin can thu hoi (chu so, cap doi voi msgId)' },
+        confirmed: { type: 'boolean', description: 'BAT BUOC true — chi true khi user da duyet ro viec thu hoi tin nay' },
+      },
+      required: ['threadId', 'threadType', 'msgId', 'cliMsgId', 'confirmed'],
+      additionalProperties: false,
+    },
+  },
   // P2.1/P2.2/P2.3 (đợt 2): 11 tool tương tác + nhắc việc/poll — định nghĩa trong bin/interactions.mjs.
   ...INTERACTION_TOOLS,
+  // Dot nang cap phuong an B (08/12/2026): 24 tool quan ly nhom / poll /
+  // ghi chu / gui / ho so / ket ban / lich su live — bin/group-tools.mjs.
+  ...GROUP_TOOLS,
   // Đợt 3: P3.4 KB tìm từ khóa (bin/kb.mjs), P3.9 cài đặt toggle (bin/settings.mjs),
   // P3.3 hàng chờ duyệt nháp (bin/pending.mjs).
   ...KB_TOOLS,
@@ -1479,6 +1523,65 @@ async function runTool(name, args) {
     case 'zalo_get_poll':
       // Chỉ đọc — không áp luật cứng P3.2.
       return handleInteraction(name, args, { bridgeCall, guard: sendGuard, ownerUid: OWNER_UID });
+    case 'zalo_send_sticker':
+    case 'zalo_send_link': {
+      // P3.2: gui noi dung (sticker/link) — phai doc lich su thread truoc
+      // khi gui (TRUOC guard de khong tieu token nhip gui khi bi chan).
+      const tid = String(args?.threadId ?? '');
+      const tt = Number(args?.threadType);
+      await assertContextRead(tid, tt);
+      return handleGroupTools(name, args, { bridgeCall, guard: sendGuard, ownerUid: OWNER_UID });
+    }
+    case 'zalo_forward_message': {
+      // P3.2 cho tung thread dich (forward gui noi dung vao moi thread).
+      const ids = Array.isArray(args?.threadIds) ? args.threadIds : [];
+      const tt = Number(args?.threadType);
+      for (const id of ids) await assertContextRead(String(id), tt);
+      return handleGroupTools(name, args, { bridgeCall, guard: sendGuard, ownerUid: OWNER_UID });
+    }
+    case 'zalo_change_group_name':
+    case 'zalo_add_user_to_group':
+    case 'zalo_remove_user_from_group':
+    case 'zalo_add_group_deputy':
+    case 'zalo_remove_group_deputy':
+    case 'zalo_get_pending_group_members':
+    case 'zalo_review_pending_member':
+    case 'zalo_enable_group_link':
+    case 'zalo_disable_group_link':
+    case 'zalo_get_group_link_detail':
+    case 'zalo_create_group':
+    case 'zalo_invite_user_to_groups':
+    case 'zalo_join_group_link':
+    case 'zalo_lock_poll':
+    case 'zalo_add_poll_options':
+    case 'zalo_create_note':
+    case 'zalo_get_cloud_message':
+    case 'zalo_update_profile_bio':
+    case 'zalo_update_active_status':
+    case 'zalo_accept_friend_request':
+    case 'zalo_get_group_chat_history':
+      // Quan ly nhom / poll / ghi chu / ho so / ket ban / doc live (dot B):
+      // guard + confirmed (neu dangerous) chay trong handleGroupTools.
+      // Khong ap P3.2 — cac tool nay khong gui noi dung tin nhan.
+      return handleGroupTools(name, args, { bridgeCall, guard: sendGuard, ownerUid: OWNER_UID });
+    case 'zalo_recall_message': {
+      // Thu hoi tin do chinh bot gui, qua Control API POST /recall (lenh
+      // undo cua sidecar). GIOI HAN: send khong tra msgId nen bat buoc
+      // nguoi dung cung cap ca msgId VA cliMsgId (lay tu lich su tin tho).
+      const threadId = String(args?.threadId || '');
+      const threadType = Number(args?.threadType);
+      if (!threadId) throw new Error('thieu threadId');
+      if (threadType !== 0 && threadType !== 1) throw new Error('threadType phai la 0 (rieng) hoac 1 (nhom)');
+      const msgId = String(args?.msgId || '').trim();
+      const cliMsgId = String(args?.cliMsgId || '').trim();
+      if (!/^\d+$/.test(msgId) || !/^\d+$/.test(cliMsgId)) {
+        throw new Error('can ca msgId VA cliMsgId (chu so) — lenh send khong tra msgId nen lay ca hai tu tin tho trong lich su; thieu mot trong hai thi khong thu hoi duoc');
+      }
+      if (args?.confirmed !== true) throw new Error('thu hoi tin can xac nhan ro rang (confirmed=true) — chi true khi user da duyet ro viec thu hoi tin nay');
+      await assertContextRead(threadId, threadType); // P3.2, truoc guard
+      sendGuard.assertSendAllowed({ actorUid: OWNER_UID, threadId, threadType });
+      return httpControlPost('/recall', { threadId, threadType, msgId, cliMsgId, actor: OWNER_UID });
+    }
     case 'zalo_search_kb':
       // P3.4: tìm từ khóa trong KB Markdown (chỉ đọc file local).
       return handleKb(name, args);
@@ -1521,7 +1624,7 @@ async function runTool(name, args) {
       if (FILE_TOOLS_DISABLED.some((t) => t.name === name)) {
         throw new Error(`cong cu tao file dang tat (P2): ${name} da viet san nhung chua duyet mo — can duyet rieng tung cong cu truoc khi mo`);
       }
-      throw new Error(`cong cu khong ton tai trong adapter v1.7 (54 tool): ${name}`);
+      throw new Error(`cong cu khong ton tai trong adapter v1.8 (79 tool): ${name}`);
   }
 }
 
@@ -1767,7 +1870,7 @@ async function handleMessage(msg) {
         }
         if (typeof toolName !== 'string' || !TOOLS.some((t) => t.name === toolName)) {
           sendResult(id, {
-            content: [{ type: 'text', text: `error: cong cu khong ton tai trong adapter v1.7 (54 tool): ${toolName}` }],
+            content: [{ type: 'text', text: `error: cong cu khong ton tai trong adapter v1.8 (79 tool): ${toolName}` }],
             isError: true,
           });
           return;
@@ -1795,7 +1898,7 @@ async function handleMessage(msg) {
 
 async function main() {
   await connectBridge();
-  console.error('[zalo-sidecar-mcp] da noi cau WebSocket 3873 (v1.7, 54 tool: 22 doc + gui chu + gui thoai + ket ban + 11 tuong tac/nhac viec/poll + 3 tao file/gui media + 7 tra cuu + 1 KB + 2 cai dat + 5 hang cho nhap; khong con tool nao tat)');
+  console.error('[zalo-sidecar-mcp] da noi cau WebSocket 3873 (v1.8, 79 tool: 22 doc + gui chu + gui thoai + ket ban + 11 tuong tac/nhac viec/poll + 3 tao file/gui media + 7 tra cuu + 1 KB + 2 cai dat + 5 hang cho nhap + 24 quan ly nhom/poll/ghi chu/gui/ho so/ket ban/lich su live + 1 thu hoi tin; khong con tool nao tat)');
   const rl = readline.createInterface({ input: process.stdin, terminal: false });
   rl.on('line', (line) => {
     if (!line.trim()) return;

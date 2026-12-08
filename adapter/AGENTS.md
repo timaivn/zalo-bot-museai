@@ -1,7 +1,7 @@
 # AGENTS.md — custom.zalo-sidecar (adapter Zalo → MuseAI)
 
 SSOT cho agent làm việc trong folder này. Domain language: `CONTEXT.md` — đọc trước
-khi đặt tên, thiết kế, hoặc sửa logic. Tài liệu vận hành đầy đủ (54 công cụ, log kiểm
+khi đặt tên, thiết kế, hoặc sửa logic. Tài liệu vận hành đầy đủ (79 công cụ, log kiểm
 chứng): `CONNECTOR.md` — không copy nội dung đó sang đây. Workflow prompt/ideas của
 workspace: `~/workspace/AGENTS.md`.
 
@@ -11,7 +11,7 @@ workspace: `~/workspace/AGENTS.md`.
   build, lint, hay test runner (`package.json` không có script nào ngoài `test`
   placeholder — đừng chạy, nó luôn fail).
 - Liệt kê công cụ (nguồn đúng nhất, không đếm từ tài liệu):
-  `python3 bin/client.py list-tools` — đã kiểm chứng 11/11/2026: đúng 54 công cụ (v1.7).
+  `python3 bin/client.py list-tools` — đã kiểm chứng 08/12/2026: đúng 79 công cụ (v1.8).
 - Gọi một công cụ (chỉ đọc an toàn để kiểm chứng đường gọi):
   `python3 bin/client.py call-tool --name zalo_get_status --arguments-file <file.json>`
   — tham số là JSON object trong file, `{}` nếu không có tham số. Hết 90 giây không
@@ -22,20 +22,24 @@ workspace: `~/workspace/AGENTS.md`.
 - Biến môi trường (đọc từ `.env` của repo sidecar lúc chạy, không ghi vào file ở đây):
   `ZALO_SIDECAR_DIR` (mặc định `~/workspace/tools/repos/2anh-zalo-bot`),
   `ZALO_ALLOWED_USERS`, `ZALO_SEND_GROUP_ALLOWLIST`, `ZALO_SEND_DM_ALLOWLIST`.
-- Test đơn vị của guard: viết lại 10/11/2026, **13/13 PASS** (`/tmp/test-guard.mjs` — file
-  test cũ 22/22 đã mất theo VM, không trích dẫn nữa). Test đơn vị tương tác:
-  `node bin/interactions.test.mjs` → 24/24 PASS. Test đợt 3 (11/11/2026):
+- Test đơn vị của guard: `node bin/guard.test.mjs` → 9/9 PASS (08/12/2026,
+  gồm allowlist `*` mở hết nhóm, Tesst-only, DM mở/siết, nhịp burst).
+  Test đơn vị tương tác:
+  `node bin/interactions.test.mjs` → 24/24 PASS. Test nhóm (v1.8):
+  `node bin/group-tools.test.mjs` → 29/29 PASS. Test đợt 3 (11/11/2026):
   `node bin/kb.test.mjs` → 11/11 PASS; `node bin/settings.test.mjs` → 8/8 PASS;
   `node bin/pending.test.mjs` → 10/10 PASS; `node bin/context-guard.test.mjs` → 8/8 PASS.
 
 ## Testing
 
-- Framework: không có. Kiểm chứng = `list-tools` đếm đủ 54 + một lần `call-tool`
+- Framework: không có. Kiểm chứng = `list-tools` đếm đủ 79 + một lần `call-tool`
   chỉ-đọc (`zalo_get_status`) + `node --check` sau khi sửa code.
 - Không bao giờ test bằng tin gửi thật khi chưa duyệt đúng nội dung. Kiểm chứng gửi
   thành công bằng cách đọc lại kho tin — `call-tool` không trả msgId.
 - Không xóa hay bỏ qua check đang fail. `zalo_find_user_by_username` fail phía Zalo
-  (2/2 lần) — ghi nhận, không "sửa" bằng cách xóa công cụ. `zalo_list_reminders` ở
+  (2/2 lần) — ghi nhận, không "sửa" bằng cách xóa công cụ. `zalo_get_group_chat_history`
+  (mở 08/12/2026) fail phía Zalo 2/2 lần dù sidecar logged-in + listener connected —
+  ghi nhận, không xóa. `zalo_list_reminders` ở
   nhóm Tesst lỗi `ZcaApiError` phía Zalo nhưng DM chạy được (v1.4) — ghi nhận,
   không "sửa" bằng cách đổi shape khi shape đã đối chiếu đúng source zca-js.
 - Công cụ đọc không qua guard; đừng kết luận guard hỏng chỉ vì một công cụ đọc chạy được.
@@ -49,8 +53,13 @@ workspace: `~/workspace/AGENTS.md`.
 
 ## Project structure (chỉ path không đoán được)
 
-- `bin/server.mjs` — MCP server stdio (v1.7, 1.821 dòng); mảng `TOOLS` (:458), hai khối
+- `bin/server.mjs` — MCP server stdio (v1.8, 08/12/2026); mảng `TOOLS` (:458), hai khối
   `SEND_TOOLS_DISABLED`/`FILE_TOOLS_DISABLED` hiện rỗng (cả 4 tool đã mở 11/11).
+  Đợt v1.8 (08/12/2026): `bin/group-tools.mjs` (25 tool quản lý nhóm/poll/ghi chú/
+  sticker/link/chuyển tiếp/cloud/hồ sơ/chấp nhận kết bạn/đọc lịch sử nhóm live —
+  hàm nguy hiểm bắt buộc `confirmed=true`) + `bin/guard.test.mjs` (9/9 PASS) +
+  `zalo_recall_message` trong `server.mjs` (qua Control API `/recall`, bắt buộc
+  người dùng cung cấp `msgId` + `cliMsgId` vì lệnh `send` không trả msgId).
   Đợt 3 (v1.7): `bin/kb.mjs` (KB tìm từ khóa, P3.4), `bin/settings.mjs` (2 toggle,
   P3.9), `bin/pending.mjs` (hàng chờ duyệt nháp, P3.3), `bin/context-guard.mjs`
   (luật cứng đọc lịch sử trước khi gửi, P3.2 — `assertContextRead` chạy TRƯỚC
@@ -59,7 +68,8 @@ workspace: `~/workspace/AGENTS.md`.
 - `bin/store.mjs` (v1.4, 74 dòng) — đọc kho SQLite chỉ đọc (`queryStore`/`execStore`).
 - `bin/sanitize.mjs` (v1.4, 139 dòng) — che PII + escape injection (P1.2).
 - `bin/interactions.mjs` (v1.5, 695 dòng) — 12 tool tương tác/nhắc việc/poll/kết bạn (P2.1/P2.2/P2.3 + `zalo_send_friend_request` v1.5); test đi kèm `bin/interactions.test.mjs` (24/24 PASS).
-- `bin/guard.mjs` — lớp chặn gửi, hàm thuần (không I/O).
+- `bin/guard.mjs` — lớp chặn gửi, hàm thuần (không I/O). Từ 08/12/2026:
+  `ZALO_SEND_GROUP_ALLOWLIST=*` = mở hết mọi nhóm (phương án B).
 - `bin/lookup.mjs` — 7 công cụ tra cứu công khai (Bing trước, DDG dự phòng).
 - `bin/client.py` — allowlist `ALLOWED_TOOLS` (:51), spawn `node bin/server.mjs`.
 - `bin/make_file.py`, `bin/pdf_tool.py` — wrapper tạo file, đã mở (v1.6, 11/11).
@@ -84,10 +94,27 @@ workspace: `~/workspace/AGENTS.md`.
 - Folder này **không phải repo git** — không có commit/push ở đây. Đừng commit repo
   sidecar khi chưa được người dùng yêu cầu rõ ràng (code sửa ở đó hiện chưa commit).
 
-## Trạng thái repo + triển khai nhiều tài khoản (cập nhật 07/12/2026)
+## Trạng thái repo + triển khai nhiều tài khoản (cập nhật 08/12/2026)
 
-- Repo `timaivn/zalo-bot-museai` (private): HEAD `0446cc06` (07/12 20:37),
-  128 file. Ba commit ngày 07/12: `f52edfe8` (11:24, hướng dẫn build/cài
+- Repo `timaivn/zalo-bot-museai` (private): HEAD `9e9fa6da` (07/12 14:31),
+  130 file. Commit mới nhất `9e9fa6da` chỉ thêm `ops/install-sidecar-service.sh`
+  (cài lại unit systemd). Staging local đã kéo đủ 2 file từng thiếu
+  (`guides/06-build-va-cai-zca-2.4.md`, `ops/install-sidecar-service.sh`) —
+  SHA khớp remote. Lưu ý: script mới mặc định đọc bản chính của unit tại
+  `~/workspace/zalo-bot-museai/ops-state/` — thư mục này **không tồn tại**
+  trên VM; bản chính thật đang ở `hidden_files/zalo-sidecar.service`
+  (giống hệt bản trong `/etc`). Chạy script không tham số sẽ lỗi; gọi kèm
+  tham số đường dẫn thật hoặc tạo thư mục ops-state rồi copy unit vào.
+  **Nâng cấp phương án B 08/12/2026 (user duyệt 06:56):** adapter v1.7 → v1.8,
+  54 → 79 công cụ (thêm 25: quản lý nhóm/poll/ghi chú/sticker/link/chuyển tiếp/
+  cloud/hồ sơ/chấp nhận kết bạn/đọc lịch sử nhóm live/thu hồi tin), allowlist
+  gửi mở hết (`ZALO_SEND_GROUP_ALLOWLIST=*`), sửa 2 điểm yếu nền 7.1
+  (watchdog verify 12 → 60 giây) + 7.2 (poll kiểm tra thêm `logged-in` +
+  listener `connected`). KHÔNG mở tầng 2, KHÔNG gửi hàng loạt, KHÔNG tự gửi.
+  Chưa push — các file mới/sửa đang ở staging + live, chờ duyệt push riêng.
+  Lần push sau phải cập nhật sync record với các file mới (danh sách trong
+  báo cáo `2026-12-08-trien-khai-phuong-an-b-bao-cao.md`).
+- Ba commit ngày 07/12: `f52edfe8` (11:24, hướng dẫn build/cài
   zca-js 2.4, `guides/06-build-va-cai-zca-2.4.md`), `3dc554a5` (11:54,
   hướng dẫn triển khai nhiều tài khoản `guides/07-...` + script
   `ops/setup-new-account.sh`, 5/5 blob SHA khớp sau khi đẩy) và `0446cc06`
@@ -100,9 +127,6 @@ workspace: `~/workspace/AGENTS.md`.
   tra lại HEAD remote** (đợt đó HEAD đã đổi `34c09dc5` → `f52edfe8`
   trong lúc chuẩn bị); không đẩy khi 1 trong 5 file đã lệch khỏi sync
   base mà chưa gộp.
-- Staging local hiện thiếu 1 file chỉ có trên remote:
-  `guides/06-build-va-cai-zca-2.4.md` — kéo về ở lần đồng bộ sau, đừng
-  đẩy snapshot toàn bộ từ staging khi chưa kéo.
 - Triển khai nhiều tài khoản: code không gắn với tài khoản nào; mỗi VM
   một tài khoản; `.env` + QR + allowlist làm mới cho mỗi tài khoản (xem
   CONTEXT.md mục "Triển khai nhiều tài khoản").
@@ -129,9 +153,10 @@ Mục này chỉ ghi quy tắc xử lý ngắn gọn cho agent.
   code (0 `uncaughtException` trong 286 dòng bẫy crash 01–07/12); 5/9 lần
   rớt 07/12 có SIGTERM tới cùng giây với listener rớt mã 1006, người gửi
   chưa tìm ra.
-- **`restart_failed` thường là GIẢ.** Watchdog chờ kiểm chứng có 12 giây
-  (`RESTART_VERIFY_WAIT_SECS = 12`) trong khi sidecar khởi động lạnh +
-  nối listener mất 40–60 giây. Thấy `restart_failed` thì **đừng khởi động
+- **`restart_failed` thường là GIẢ — đã giảm từ 08/12/2026.** Watchdog chờ kiểm chứng
+  12 giây (`RESTART_VERIFY_WAIT_SECS = 12`) trong khi sidecar khởi động lạnh +
+  nối listener mất 40–60 giây. **08/12 đã tăng lên 60 giây** (cả bản repo và bản
+  live). Thấy `restart_failed` thì **đừng khởi động
   lại bằng tay thêm** — chờ ~1 phút, sidecar tự lên (`recovered`).
 - **`needsRelogin=true` có thể tự hết — đừng vội quét QR.** Đã tự hết 2
   lần không cần QR (11/11: 6 lần rồi hồi phục; 07/12 20:19–20:20: 2 lần
@@ -146,13 +171,15 @@ Mục này chỉ ghi quy tắc xử lý ngắn gọn cho agent.
   trang đăng nhập, quét mã mới ngay trong 1 phút.
 - **Tín hiệu sống thật là listener `connected`**, không phải chữ
   `degraded`/`ok` trong health, cũng không phải HTTP 200 của
-  `/api/health`. `poll-inbox.py` hiện chỉ kiểm tra HTTP 200, không đọc
-  `zalo.status`/listener — sidecar "điếc" mà poll vẫn tưởng ổn (điểm yếu
-  đã biết, chưa duyệt sửa).
-- Ba điểm yếu thiết kế đã biết (chưa duyệt sửa): cửa sổ kiểm chứng
-  watchdog 12 giây; poll không kiểm tra trạng thái Zalo thật; sau restart
-  sidecar có thể chạy không phiên trong khi `needsRelogin=false`. Đề xuất
-  sửa xem `guides/08` mục 7.
+  `/api/health`. `poll-inbox.py` trước đây chỉ kiểm tra HTTP 200, không đọc
+  `zalo.status`/listener — sidecar "điếc" mà poll vẫn tưởng ổn. **Đã sửa
+  08/12/2026: poll kiểm tra thêm `zalo.status == logged-in` + listener
+  `connected`.**
+- Ba điểm yếu thiết kế đã biết: cửa sổ kiểm chứng
+  watchdog 12 giây (**đã sửa 08/12: 60 giây**); poll không kiểm tra trạng thái Zalo thật
+  (**đã sửa 08/12**); sau restart
+  sidecar có thể chạy không phiên trong khi `needsRelogin=false` (chưa sửa).
+  Đề xuất sửa xem `guides/08` mục 7.
 
 ## Boundaries
 
@@ -161,10 +188,12 @@ Mục này chỉ ghi quy tắc xử lý ngắn gọn cho agent.
   `node --check` sau khi sửa `.mjs`; mọi tin gửi thật cần duyệt đúng nội dung trước.
 - ⚠️ Ask first: mở bất kỳ công cụ đang tắt nào (`zalo_send_voice`, `zalo_make_file`,
   `zalo_pdf`, `zalo_media` — mỗi cái một lần duyệt riêng, kèm cài thư viện còn thiếu:
-  `python-pptx` cho pptx, `pymupdf` + `pdf2docx` cho `zalo_pdf`); đổi allowlist gửi
-  (nhóm/DM); thêm dependency; sửa bất cứ gì trong repo sidecar.
+  `python-pptx` cho pptx, `pymupdf` + `pdf2docx` cho `zalo_pdf`); thêm dependency;
+  sửa bất cứ gì trong repo sidecar. Đổi allowlist gửi (nhóm/DM) đã duyệt theo
+  phương án B 08/12/2026 (mở hết bằng `*`); đổi lại phạm vi khác vẫn cần duyệt riêng.
 - 🚫 Never: gửi tin Zalo thật khi chưa duyệt đúng nội dung; ghi bridge token,
   session/cookie, IMEI, OTP, API key hay mật khẩu vào bất kỳ file hay chat nào; bật
-  công cụ nguy hiểm hay kết bạn; chạy `git push` hay tạo PR; đọc health `degraded`
+  công cụ nguy hiểm tầng 2 (giải tán nhóm, chặn/hủy kết bạn, xóa hội thoại, tiền bạc),
+  gửi hàng loạt, tự gửi; chạy `git push` hay tạo PR; đọc health `degraded`
   như "sidecar hỏng" khi listener vẫn connected; dùng `zalo_find_user_by_username`
   như thể nó hoạt động; copy nội dung `CONNECTOR.md` sang file này (drift sau 2 tuần).

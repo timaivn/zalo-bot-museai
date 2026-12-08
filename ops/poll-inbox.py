@@ -143,11 +143,19 @@ def save_state(st):
 
 
 def sidecar_ok():
+    """Healthy = HTTP 200 AND zalo.status == "logged-in" AND
+    listener == "connected". (7.2 fix 08/12: HTTP 200 alone misses a
+    "deaf" sidecar whose listener dropped while the HTTP server still
+    answers — that happened 01/12, sidecar idle all day.)"""
     try:
         with urlopen("http://127.0.0.1:3872/api/health", timeout=3) as r:
-            return r.status == 200
+            if r.status != 200:
+                return False
+            data = json.loads(r.read().decode("utf-8", "replace"))
     except Exception:
         return False
+    zalo = (data or {}).get("zalo") or {}
+    return zalo.get("status") == "logged-in" and zalo.get("listener") == "connected"
 
 
 def is_tagged(text):

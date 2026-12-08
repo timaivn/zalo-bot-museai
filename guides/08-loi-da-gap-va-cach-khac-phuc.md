@@ -391,7 +391,18 @@ trong cách hệ thống đang làm việc — đã biết từ quá trình vậ
 nhưng **chưa duyệt sửa, chưa sửa code nào**. Ghi lại đây để lúc duyệt
 sửa thì có đủ căn cứ.
 
+> **Cập nhật 08/12/2026:** 7.1 và 7.2 đã được duyệt sửa (trong gói nâng cấp
+> phương án B, duyệt 06:56) và đã sửa xong — xem ghi chú ở từng mục dưới.
+> 7.3 vẫn chưa sửa.
+
 ### 7.1 Cửa sổ kiểm chứng của watchdog quá ngắn (12 giây)
+
+- Bằng chứng: `zalo-watchdog.py` đặt `RESTART_VERIFY_WAIT_SECS = 12`,
+  trong khi sidecar khởi động lạnh + nối listener mất 40–60 giây.
+  Hậu quả là báo `restart_failed` giả (xem Lỗi 2).
+- Đề xuất: tăng lên 60–90 giây.
+- **Đã sửa 08/12/2026: tăng lên 60 giây** (cả bản repo `ops/zalo-watchdog.py`
+  và bản live `hidden_files/`). Kiểm chứng: watchdog `--dry-run` OK.
 
 - Bằng chứng: `zalo-watchdog.py` đặt `RESTART_VERIFY_WAIT_SECS = 12`,
   trong khi sidecar khởi động lạnh + nối listener mất 40–60 giây.
@@ -408,6 +419,10 @@ sửa thì có đủ căn cứ.
   poll vẫn chạy vì health vẫn trả 200.
 - Đề xuất: poll kiểm tra thêm `zalo.status` phải là `logged-in` và
   listener phải là `connected`, giống tiêu chí "khỏe" của watchdog.
+- **Đã sửa 08/12/2026:** `sidecar_ok()` trong `poll-inbox.py` giờ đọc nội dung
+  `/api/health` và yêu cầu `zalo.status == logged-in` + listener `connected`
+  (cả bản repo `ops/` và bản live). Kiểm chứng: chạy thử với state tạm,
+  `sidecar_ok: true`, 0 match, 0 held.
 
 ### 7.3 Sau khi restart, sidecar có thể chạy mà không có phiên trong khi `needsRelogin=false`
 

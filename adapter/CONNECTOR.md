@@ -1,7 +1,19 @@
 # Zalo Sidecar (custom.zalo-sidecar)
 
-Adapter nối Muse với sidecar Zalo 2anh đang chạy trên máy này. v1.7 (11/11/2026,
-đợt 3): 54 công cụ — v1.6 (46) + 8 tool mới: P3.4 `zalo_search_kb` (tìm KB
+Adapter nối Muse với sidecar Zalo 2anh đang chạy trên máy này. v1.8 (08/12/2026,
+phương án B — user duyệt 06:56): 79 công cụ — v1.7 (54) + 25 tool mới: 13 quản lý
+nhóm (`zalo_change_group_name`, `zalo_add/remove_user_to/from_group`,
+`zalo_add/remove_group_deputy`, `zalo_get_pending_group_members`,
+`zalo_review_pending_member`, `zalo_enable/disable_group_link`,
+`zalo_get_group_link_detail`, `zalo_create_group`, `zalo_invite_user_to_groups`,
+`zalo_join_group_link`), 3 poll/ghi chú (`zalo_lock_poll`, `zalo_add_poll_options`,
+`zalo_create_note`), 4 gửi (`zalo_send_sticker`, `zalo_send_link`,
+`zalo_forward_message`, `zalo_get_cloud_message`), 2 hồ sơ
+(`zalo_update_profile_bio`, `zalo_update_active_status`), 1 chấp nhận kết bạn
+(`zalo_accept_friend_request`), 1 đọc lịch sử nhóm live
+(`zalo_get_group_chat_history`), 1 thu hồi tin (`zalo_recall_message` qua
+Control API `/recall`). Hàm nguy hiểm trong nhóm này bắt buộc `confirmed=true`.
+v1.7 (11/11/2026, đợt 3): 54 công cụ — v1.6 (46) + 8 tool mới: P3.4 `zalo_search_kb` (tìm KB
 Markdown BĐS Ecopark), P3.9 `zalo_get_settings`/`zalo_set_settings` (2 toggle
 Auto AI chat + HITL), P3.3 5 tool hàng chờ duyệt nháp (`zalo_create/list/
 claim/decide/expire_pending_replies`). P3.2: luật cứng — mọi lệnh gửi phải
@@ -10,9 +22,48 @@ kèm bằng chứng đã đọc lịch sử đúng thread trong 2 giờ qua (b�
 
 Mở công cụ gửi không phải là chạy nó: mỗi tin gửi thật vẫn cần duyệt
 đúng nội dung trước, và lớp chặn gửi (`bin/guard.mjs`) kiểm tra trước
-mỗi lần gửi: chỉ chủ nhân được gửi, nhóm chỉ nhóm trong danh sách cho
-phép (mặc định chỉ nhóm Tesst), nhịp 5 burst → 20 tin/phút, chống
-nhắn dồn 6 tin/15 giây → im 90 giây.
+mỗi lần gửi: chỉ chủ nhân được gửi, nhóm mở hết mọi nhóm từ 08/12/2026
+(`ZALO_SEND_GROUP_ALLOWLIST=*`, phương án B; trước đó mặc định chỉ nhóm Tesst),
+nhịp 5 burst → 20 tin/phút, chống
+nhắn dồn 6 tin/15 giây → im 90 giây. KHÔNG mở tầng 2 (giải tán nhóm,
+chặn/hủy kết bạn, xóa hội thoại, tiền bạc), KHÔNG gửi hàng loạt, KHÔNG tự gửi.
+
+## Đã kiểm chứng — v1.8 (phương án B, 08/12/2026, bằng lệnh thật + test đơn vị)
+
+- `list-tools`: đúng **79 công cụ** (54 + 25 mới, không trùng tên); đếm lại ở cả
+  staging (qua bản copy + symlink `node_modules`, đã xóa sau khi xong) và live.
+- Test đơn vị live **99/99 PASS, 0 FAIL**: `context-guard` 8/8, `group-tools`
+  29/29 (mới), `interactions` 24/24, `kb` 11/11, `pending` 10/10, `settings`
+  8/8, `guard` 9/9 (mới — gồm allowlist `*` mở hết nhóm, Tesst-only, DM mở/siết,
+  nhịp burst). `node --check` PASS cho cả 11 file `.mjs`.
+- Guard `*`: test riêng 6/6 PASS (nhóm lạ qua được với `*`, vẫn chặn
+  `group_not_allowed` khi allowlist chỉ Tesst, người khác vẫn `not_owner`).
+  `.env` sidecar đã thêm đúng 1 dòng `ZALO_SEND_GROUP_ALLOWLIST=*` (dòng 22);
+  `ZALO_FRIEND_TOOLS=true` đã bật sẵn từ 11/11 nên tool chấp nhận kết bạn chạy được.
+- Sửa 2 điểm yếu nền (guides/08 mục 7.1/7.2): `RESTART_VERIFY_WAIT_SECS` 12 → 60
+  giây trong `zalo-watchdog.py` (cả bản repo `ops/` và bản live); `poll-inbox.py`
+  kiểm tra thêm `zalo.status == logged-in` + listener `connected`, không chỉ
+  HTTP 200. Kiểm chứng: watchdog `--dry-run` OK (`logged-in, listener connected`);
+  poll chạy thử với state tạm: `sidecar_ok: true`, 0 match, 0 held.
+- Gọi thử chỉ-đọc qua live (không gửi tin nào): `zalo_get_status` trả `logged-in`,
+  tài khoản Tuấn Phong, `hermesAttached: true`; `zalo_get_pending_group_members`
+  nhóm Tesst trả `{"users": null}` (không ai chờ duyệt).
+- `zalo_get_group_chat_history` gọi live **lỗi phía Zalo 2/2 lần** ("Thao tác Zalo
+  thất bại") dù sidecar logged-in + listener connected — tool đã nối đúng (cầu nối
+  nhận lệnh, gọi zca-js rồi Zalo trả lỗi), giống `zalo_find_user_by_username`.
+  Giữ tool, không hứa đọc live được.
+- **Giới hạn thu hồi tin:** lệnh `send` của cầu nối KHÔNG trả `msgId`, nên
+  `zalo_recall_message` bắt buộc người dùng cung cấp cả `msgId` VÀ `cliMsgId`
+  (chữ số, lấy từ tin thô trong lịch sử); chỉ thu hồi được tin của chính tài khoản
+  này; người nhận có thể đã đọc trước.
+- **Chưa test gửi thật:** không gửi bất kỳ tin nào trong đợt nâng cấp này (kể cả
+  nhóm Tesst). Test gửi thật lên Tesst cần duyệt riêng từng nội dung.
+- **2 điểm lệch phát hiện khi review (ghi lại, chưa sửa):** sidecar live vẫn chạy
+  `zca-js` 2.3.0 trong khi guide 06 nói đã lên 2.4 (không có thư mục `vendor/` —
+  bước build 2.4 chưa từng làm trên VM này); script mới `ops/install-sidecar-service.sh`
+  mặc định đọc unit tại `~/workspace/zalo-bot-museai/ops-state/` — thư mục này
+  không tồn tại, bản chính thật ở `hidden_files/zalo-sidecar.service` (giống hệt
+  bản trong `/etc`).
 
 ## Đường nối duy nhất
 
