@@ -9,7 +9,7 @@ import { mkdtemp, writeFile, symlink, rm } from 'node:fs/promises';
 import { tmpdir, homedir } from 'node:os';
 import { join } from 'node:path';
 import {
-  SEND_FILE_FLAG, MAX_IMAGE_BYTES, MAX_FILE_BYTES,
+  SEND_FILE_FLAG, MAX_IMAGE_BYTES, MAX_FILE_BYTES, SEND_FILE_TIMEOUT_MS,
   detectFileKind, validateSendFilePath, validateSendFileRealPath,
   checkFileSize, isSendFileEnabled, assertSendFileEnabled,
   handleSendFile, SEND_FILE_TOOLS,
@@ -39,7 +39,7 @@ function mockCtx(over = {}) {
   const calls = [];
   return {
     calls,
-    bridgeCall: async (type, fields) => { calls.push(['bridge', type, fields]); return { ok: true }; },
+    bridgeCall: async (type, fields, opts) => { calls.push(['bridge', type, fields, opts]); return { ok: true }; },
     guard: { assertSendAllowed: () => { calls.push(['guard']); } },
     ownerUid: '2088546667138932795',
     assertContextRead: async () => { calls.push(['context']); },
@@ -216,6 +216,26 @@ await check('handleSendFile: anh .jpg tra kind=image', async () => {
     const ctx = mockCtx();
     const r = await handleSendFile('zalo_send_file', { file: f, threadId: '123', threadType: 0 }, ctx);
     assert.equal(r.kind, 'image');
+  } finally {
+    await rm(d, { recursive: true, force: true });
+  }
+});
+
+// 15. Hotfix 08/12/2026: lenh gui file duoc timeout rieng 180s (mac dinh
+// bridgeCall chi 60s — lan gui 13:02 that bai vi het 60s khi file chua
+// tai xong); ket qua tra ve co invoke_ms de chan doan.
+await check('handleSendFile: timeout rieng 180s + tra invoke_ms', async () => {
+  assert.equal(SEND_FILE_TIMEOUT_MS, 180_000);
+  const d = await mkdtemp(join(TMP, 'zd-sendfile-timeout-'));
+  try {
+    const f = join(d, 'bao-cao.pdf');
+    await writeFile(f, 'hello');
+    const ctx = mockCtx();
+    const r = await handleSendFile('zalo_send_file', { file: f, caption: 'chao', threadId: '123', threadType: 1 }, ctx);
+    const [, , , opts] = ctx.calls.find((c) => c[0] === 'bridge');
+    assert.deepEqual(opts, { timeoutMs: 180_000 });
+    assert.equal(typeof r.invoke_ms, 'number');
+    assert.ok(r.invoke_ms >= 0);
   } finally {
     await rm(d, { recursive: true, force: true });
   }

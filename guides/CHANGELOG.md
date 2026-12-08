@@ -1,5 +1,24 @@
 # CHANGELOG — Guide Zalo Bot MuseAI (bản 09/11/2026 → bản cập nhật 08/12/2026)
 
+## Hotfix 08/12/2026 (giữa trưa) — timeout gửi file 60s → 180s (vẫn v1.9, không đổi version)
+
+- Nguyên nhân: lần gửi thật đầu tiên lúc 13:02 08/12 (thư ngỏ VAST .docx 575KB
+  lên nhóm Tesst) chỉ tới được tin chữ, file không tới. zca-js gửi file kèm
+  caption thành 2 tin (chữ trước, file sau); lệnh invoke chỉ tới được cầu nối
+  lúc 13:02:45 (muộn ~58s sau khi gọi — cầu nối chậm, sidecar rớt tiếp lúc
+  13:09), chỉ còn ~2s cho phần tải file lên thì adapter hết giờ chờ 60s và
+  cắt kết nối; audit `sendMessage` kẹt ở "attempted".
+- Sửa: `adapter/bin/send-file.mjs` — thêm `SEND_FILE_TIMEOUT_MS = 180_000`,
+  `handleSendFile` truyền `{ timeoutMs: 180_000 }` cho `bridgeCall` + ghi log
+  stderr lúc bắt đầu/kết thúc invoke và trả về `invoke_ms` trong kết quả;
+  `adapter/bin/client.py` — thêm `FILE_TOOL_TIMEOUT_SECS = 240` cho 4 tool
+  gửi file (`zalo_send_file`, `zalo_media`, `zalo_make_file`, `zalo_pdf`),
+  các tool khác giữ 90s (đã kiểm chứng: client.py cắt ở 90s nên tăng riêng
+  adapter là vô ích nếu không sửa cả client).
+- Test: `send-file.test.mjs` 15/15 PASS (mới +1 test timeout 180s +
+  `invoke_ms`), `settings.test.mjs` 8/8 PASS. Gửi lại cùng file lên Tesst
+  sau khi đẩy + đồng bộ live (đã duyệt).
+
 ## Bổ sung 08/12/2026 — gửi file/ảnh + công tắc `send_file` (file 10)
 
 - Thêm file `10-gui-file-anh-va-cong-tac.md`: adapter v1.8 → v1.9 (79 → 80 công

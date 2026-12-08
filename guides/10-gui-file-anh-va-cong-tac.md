@@ -79,3 +79,13 @@ bạn bật công tắc lần đầu. Đây là chủ ý (mặc định an toàn
 4. Test gửi thật ở nhóm Tesst (cần duyệt đúng tệp + nội dung trước): bật công
    tắc → gửi 1 ảnh nhỏ + 1 file PDF → xác nhận bên nhận thấy đủ file + caption
    → thu hồi thử (lấy `msgId`/`cliMsgId` từ lịch sử).
+
+## 7. Hotfix timeout 08/12/2026 (giữa trưa, vẫn v1.9)
+
+- Lần gửi thật đầu tiên 13:02 08/12 (thư ngỏ VAST .docx lên Tesst) chỉ tới tin
+  chữ, file không tới: lệnh invoke tới cầu nối muộn ~58s, adapter hết 60s cắt
+  kết nối khi file chưa tải xong (xem CHANGELOG).
+- Sửa: `send-file.mjs` cho lệnh gửi file timeout riêng 180s + log thời gian
+  invoke (`invoke_ms`); `client.py` cho 4 tool gửi file 240s (các tool khác
+  giữ 90s). Test `send-file` 15/15, `settings` 8/8. Gửi lại cùng file sau khi
+  đẩy GitHub + đồng bộ live.

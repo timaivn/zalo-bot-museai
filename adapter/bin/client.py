@@ -33,6 +33,10 @@ Safety that remains:
   automatically: the call fails instead, and the user decides.
 - A result carrying isError exits with status 1.
 - A call that times out fails without a replay.
+- File sends wait longer than other calls: the adapter gives a file
+  send 180s (send-file.mjs) and this client gives the 4 file tools
+  240s (FILE_TOOL_TIMEOUT_SECS), so the client never cuts a file
+  upload short; other tools still time out at 90s.
 - Enabling a tool is not running it: every send still needs
   its own approval.
 """
@@ -134,6 +138,12 @@ ALLOWED_TOOLS = {
 }
 PROTOCOLS = {"2025-11-25", "2025-06-18", "2025-03-26"}
 CALL_TIMEOUT_SECS = 90
+# Hotfix 08/12/2026: adapter cho lenh gui file 180s (send-file.mjs,
+# SEND_FILE_TIMEOUT_MS) — client phai cho lau hon muc do, neu khong
+# chinh client se cat lenh o 90s truoc. 4 tool gui file duoc 240s,
+# cac tool khac giu 90s de bao loi nhanh nhu cu.
+FILE_TOOL_TIMEOUT_SECS = 240
+FILE_TOOLS = {"zalo_send_file", "zalo_media", "zalo_make_file", "zalo_pdf"}
 
 
 class McpError(RuntimeError):
@@ -182,10 +192,10 @@ class Client:
             raise McpError("MCP server closed its stdin") from error
         return self.sequence
 
-    def _read_result(self, request_id):
+    def _read_result(self, request_id, timeout_secs=CALL_TIMEOUT_SECS):
         while True:
             try:
-                line = self.lines.get(timeout=CALL_TIMEOUT_SECS)
+                line = self.lines.get(timeout=timeout_secs)
             except queue.Empty:
                 raise McpError("MCP server did not answer in time; the call was not replayed") from None
             try:
@@ -208,11 +218,14 @@ class Client:
                 raise McpError("MCP returned no result object") from None
             return result
 
-    def call(self, method, params, *, notification=False):
+    def call(self, method, params, *, notification=False, timeout_secs=None):
         request_id = self._send(method, params, notification=notification)
         if notification:
             return None
-        return self._read_result(request_id)
+        return self._read_result(
+            request_id,
+            timeout_secs if timeout_secs is not None else CALL_TIMEOUT_SECS,
+        )
 
     def initialize(self):
         result = self.call("initialize", {
@@ -268,7 +281,12 @@ def main():
         if args.command == "list-tools":
             result = client.call("tools/list", {"cursor": args.cursor} if args.cursor else {})
         else:
-            result = client.call("tools/call", {"name": args.name, "arguments": arguments})
+            # 4 tool gui file duoc cho lau hon (240s) vi adapter cho lenh
+            # gui file 180s; cac tool khac giu 90s.
+            timeout = FILE_TOOL_TIMEOUT_SECS if args.name in FILE_TOOLS else CALL_TIMEOUT_SECS
+            result = client.call(
+                "tools/call", {"name": args.name, "arguments": arguments}, timeout_secs=timeout
+            )
     finally:
         client.close()
     print(json.dumps(result, ensure_ascii=False))

@@ -37,6 +37,12 @@ export const SEND_FILE_FLAG = 'send_file';
 // noi Zalo cho toi 1 GB/tep; adapter dat muc than trong hon, xem bao cao).
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024; // 20 MB
 export const MAX_FILE_BYTES = 100 * 1024 * 1024; // 100 MB (file + video)
+// Hotfix 08/12/2026 (giua trua, sau lan gui 13:02 that bai): gioi han cho
+// cua bridgeCall mac dinh chi 60s (server.mjs) — lenh invoke gui file hom
+// 13:02 chi toi duoc cau noi luc 13:02:45 (muon ~58s sau khi goi), chi con
+// ~2s cho phan tai file len nen tin file khong toi (chi tin chu toi).
+// Gui file can cho lau hon: 180s cho moi lenh invoke sendMessage kem tep.
+export const SEND_FILE_TIMEOUT_MS = 180_000; // 180 giay
 
 export const IMAGE_EXTS = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.heic'];
 export const VIDEO_EXTS = ['.mp4', '.mov', '.m4v', '.avi', '.mkv', '.webm'];
@@ -150,7 +156,8 @@ export const SEND_FILE_TOOLS = [
 /**
  * Handler zalo_send_file. Thu tu: P3.2 (doc lich su) -> guard -> cong tac
  * send_file -> kiem duong dan -> stat -> realpath + kiem lai -> gioi han
- * kich thuoc -> goi cau noi (invoke sendMessage, attachments=[duong dan]).
+ * kich thuoc -> goi cau noi (invoke sendMessage, attachments=[duong dan],
+ * timeout rieng 180s — hotfix 08/12/2026, mac dinh 60s khong du).
  * ctx: { bridgeCall, guard, ownerUid, assertContextRead, getSetting?,
  * stat?, realpath?, workspaceDir?, tmpDir? } (stat/realpath/getSetting chi
  * de test chen mock; production dung mac dinh).
@@ -180,9 +187,16 @@ export async function handleSendFile(name, args = {}, ctx = {}) {
   const kind = detectFileKind(extname(real));
   checkFileSize(kind, st.size);
   const caption = String(args?.caption || '').trim();
+  // Hotfix 08/12/2026: cho rieng lenh gui file 180s (mac dinh bridgeCall
+  // chi 60s — khong du cho phan tai file len khi cau noi cham). Ghi thoi
+  // gian thuc te vao stderr + tra ve invoke_ms de lan sau chan doan duoc.
+  const t0 = Date.now();
+  console.error(`[send-file] bat dau invoke sendMessage (${kind}, ${st.size} byte, timeout ${SEND_FILE_TIMEOUT_MS / 1000}s)`);
   const res = await ctx.bridgeCall('invoke', {
     method: 'sendMessage',
     args: [{ msg: caption, attachments: [real] }, threadId, threadType],
-  });
-  return { sent: res, file: real, kind, size_bytes: st.size };
+  }, { timeoutMs: SEND_FILE_TIMEOUT_MS });
+  const invokeMs = Date.now() - t0;
+  console.error(`[send-file] xong invoke sendMessage sau ${invokeMs} ms`);
+  return { sent: res, file: real, kind, size_bytes: st.size, invoke_ms: invokeMs };
 }
