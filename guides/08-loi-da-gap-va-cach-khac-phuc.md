@@ -16,7 +16,7 @@ lại "lỗi này đã từng xảy ra chưa, lần trước xử lý thế nào
   Phiên đăng nhập hiện tại bắt đầu bằng quét mã QR ngày 03/12/2026
   lúc 22:51:53.
 - **Giai đoạn ghi nhận:** từ khi hệ thống bắt đầu chạy ổn định tới
-  ngày 07/12/2026. Số liệu trong file này đếm trực tiếp từ log, không
+  ngày 08/12/2026. Số liệu trong file này đếm trực tiếp từ log, không
   ước lượng.
 - **Giờ giấc:** log watchdog ghi giờ Việt Nam (+07:00). Log sidecar
   (`logs/sidecar.log`) ghi giờ UTC — cộng 7 giờ mới ra giờ Việt Nam.
@@ -381,6 +381,98 @@ code, không mất dữ liệu (fail-closed đã giữ nguyên file cũ).
 
 **Đã xử lý xong.** Phiên mới từ 03/12 vẫn còn hiệu lực tới 07/12;
 đồng bộ 07/12 chạy tốt.
+
+---
+
+## Lỗi 7 — Gửi file lần 1 chỉ có chữ, file không tới (ngày 08/12, 13:02)
+
+### Triệu chứng
+
+Gửi file `thu-ngo-vast.docx` (575 KB) kèm caption lên nhóm Tesst.
+Chỉ tin chữ tới nhóm, file không tới. Adapter báo lỗi "cầu nối không
+trả lời lệnh invoke trong 60s".
+
+### Thời gian / bằng chứng
+
+- 13:02:47 — tin chữ tới nhóm (msg `8574523503233`, `is_self=1`,
+  `msg_type` `webchat` trong kho).
+- Không có dòng `share.file` nào trong kho sau lần gửi này; chủ nhân
+  xác nhận trên điện thoại lúc 13:21: "Nó mới gửi tin nhắn text".
+- Audit `sendMessage` của cầu nối kẹt ở trạng thái `attempted`.
+- Lệnh invoke chỉ tới được cầu nối lúc 13:02:45 — muộn ~58s sau khi
+  gọi, chỉ còn ~2s cho phần tải file lên.
+
+### Nguyên nhân
+
+zca-js gửi file kèm caption thành 2 tin: chữ trước, file sau. Tin chữ
+gửi xong lúc 13:02:47; phần tải file lên chưa kịp hoàn thành thì
+adapter hết 60s chờ và cắt kết nối. Vì sao lệnh invoke tới cầu nối
+muộn ~58s: **[CHƯA XÁC MINH]** — cầu nối chậm; sidecar rớt tiếp lúc
+13:09 (lần rớt thứ 7 trong ngày, xem Lỗi 1); backfill nhóm đang chạy
+có thể góp phần.
+
+### Cách khắc phục đã áp dụng
+
+Hotfix timeout (vẫn v1.9, commit `de4c88ef`, đẩy GitHub + đồng bộ
+live 13:31): adapter chờ 180s cho lệnh gửi file (thêm log `invoke_ms`),
+client chờ 240s cho 4 tool gửi file. Gửi lại cùng file lúc 13:32:
+thành công trong 5,1 giây (invoke 4,7s); kho ghi đủ 2 tin 13:32:42–43:
+tin chữ msg `8574610408759` + tin file `share.file` msg
+`8574610576170` ("thu-ngo-vast.docx" + link tải Zalo).
+
+### Cách phòng tránh
+
+Gửi file được chờ tới 180s thay vì 60s. Khi gửi file mà adapter báo
+hết giờ chờ thì kiểm tra kho tin trước khi gửi lại (xem file 10 mục 4)
+— đừng gửi lại ngay.
+
+### Trạng thái
+
+**Đã sửa và đã kiểm chứng gửi lại thành công.** Nguyên nhân gốc của
+~58s chậm invoke vẫn **[CHƯA XÁC MINH]**.
+
+---
+
+## Lỗi 8 — `settings.test.mjs` reset công tắc `send_file` về TẮT (ngày 08/12, 13:26:56)
+
+### Triệu chứng
+
+Công tắc "Gửi file/ảnh qua Zalo" mà chủ nhân đã bật lúc 12:58:27 tự
+dưng tắt. Bước gửi lại file bị chặn vì tool từ chối khi công tắc tắt.
+
+### Thời gian / bằng chứng
+
+- 12:58:27 — chủ nhân bật công tắc trên dashboard (`send_file` =
+  `"on"`).
+- 13:26:56 — cả 3 khóa settings (`auto_ai_chat`/`hitl`/`send_file`)
+  đều có `updated_at_ms` lúc này, đúng lúc chạy `settings.test.mjs`
+  trong đợt hotfix; `send_file` bị ghi đè về `"off"`.
+- Kiểm chứng độc lập: `zalo_get_settings` trả `send_file` `"off"` sau
+  khi test chạy.
+
+### Nguyên nhân — đã xác minh
+
+Test 4 của `settings.test.mjs` ghi cả 3 khóa vào kho settings SQLite
+**thật** rồi khôi phục về giá trị mặc định an toàn (off/on/off) thay
+vì khôi phục đúng giá trị cũ. Test viết vào kho thật, không phải kho
+tạm.
+
+### Cách khắc phục đã áp dụng
+
+Chủ nhân duyệt bật lại 13:32; bật lại qua `zalo_set_settings`, kiểm
+chứng `send_file` = `"on"` rồi mới gửi lại file (xem Lỗi 7 — gửi lại
+thành công 13:32).
+
+### Cách phòng tránh
+
+**Không chạy `settings.test.mjs` khi đang có toggle nào do người dùng
+bật.** Việc còn lại (chưa làm): sửa test để snapshot + khôi phục đúng
+giá trị cũ thay vì mặc định.
+
+### Trạng thái
+
+**Đã bật lại và gửi lại thành công. Việc sửa test vẫn còn lại, chưa
+làm.**
 
 ---
 

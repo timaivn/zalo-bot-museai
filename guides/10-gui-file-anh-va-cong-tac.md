@@ -89,3 +89,15 @@ bạn bật công tắc lần đầu. Đây là chủ ý (mặc định an toàn
   invoke (`invoke_ms`); `client.py` cho 4 tool gửi file 240s (các tool khác
   giữ 90s). Test `send-file` 15/15, `settings` 8/8. Gửi lại cùng file sau khi
   đẩy GitHub + đồng bộ live.
+
+## 8. Cảnh báo: `settings.test.mjs` reset các công tắc về mặc định
+
+- Test 4 của `adapter/bin/settings.test.mjs` ghi cả 3 khóa vào kho settings
+  SQLite **thật** rồi khôi phục về giá trị mặc định (`auto_ai_chat=off`,
+  `hitl=on`, `send_file=off`) thay vì giá trị cũ.
+- Ngày 08/12/2026 lúc 13:26:56, chạy test này trong đợt hotfix đã làm công
+  tắc `send_file` chủ nhân bật lúc 12:58:27 bị tắt mất, chặn bước gửi lại
+  file — phải bật lại bằng tay rồi mới gửi được (xem file 08, Lỗi 8).
+- Quy tắc: **không chạy `settings.test.mjs` khi đang có toggle nào do người
+  dùng bật**. Việc còn lại: sửa test để snapshot + khôi phục đúng giá trị cũ
+  (chưa làm).
