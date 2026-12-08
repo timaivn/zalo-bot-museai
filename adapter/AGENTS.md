@@ -1,7 +1,7 @@
 # AGENTS.md — custom.zalo-sidecar (adapter Zalo → MuseAI)
 
 SSOT cho agent làm việc trong folder này. Domain language: `CONTEXT.md` — đọc trước
-khi đặt tên, thiết kế, hoặc sửa logic. Tài liệu vận hành đầy đủ (79 công cụ, log kiểm
+khi đặt tên, thiết kế, hoặc sửa logic. Tài liệu vận hành đầy đủ (80 công cụ, log kiểm
 chứng): `CONNECTOR.md` — không copy nội dung đó sang đây. Workflow prompt/ideas của
 workspace: `~/workspace/AGENTS.md`.
 
@@ -11,7 +11,7 @@ workspace: `~/workspace/AGENTS.md`.
   build, lint, hay test runner (`package.json` không có script nào ngoài `test`
   placeholder — đừng chạy, nó luôn fail).
 - Liệt kê công cụ (nguồn đúng nhất, không đếm từ tài liệu):
-  `python3 bin/client.py list-tools` — đã kiểm chứng 08/12/2026: đúng 79 công cụ (v1.8).
+  `python3 bin/client.py list-tools` — đã kiểm chứng 08/12/2026: đúng 80 công cụ (v1.9).
 - Gọi một công cụ (chỉ đọc an toàn để kiểm chứng đường gọi):
   `python3 bin/client.py call-tool --name zalo_get_status --arguments-file <file.json>`
   — tham số là JSON object trong file, `{}` nếu không có tham số. Hết 90 giây không
@@ -28,11 +28,13 @@ workspace: `~/workspace/AGENTS.md`.
   `node bin/interactions.test.mjs` → 24/24 PASS. Test nhóm (v1.8):
   `node bin/group-tools.test.mjs` → 29/29 PASS. Test đợt 3 (11/11/2026):
   `node bin/kb.test.mjs` → 11/11 PASS; `node bin/settings.test.mjs` → 8/8 PASS;
-  `node bin/pending.test.mjs` → 10/10 PASS; `node bin/context-guard.test.mjs` → 8/8 PASS.
+  `node bin/pending.test.mjs` → 10/10 PASS; `node bin/context-guard.test.mjs` → 8/8 PASS;
+  `node bin/send-file.test.mjs` → 14/14 PASS (08/12/2026, mới — gửi file/ảnh + công tắc
+  `send_file`, mock bridge/guard/context, không gửi thật).
 
 ## Testing
 
-- Framework: không có. Kiểm chứng = `list-tools` đếm đủ 79 + một lần `call-tool`
+- Framework: không có. Kiểm chứng = `list-tools` đếm đủ 80 + một lần `call-tool`
   chỉ-đọc (`zalo_get_status`) + `node --check` sau khi sửa code.
 - Không bao giờ test bằng tin gửi thật khi chưa duyệt đúng nội dung. Kiểm chứng gửi
   thành công bằng cách đọc lại kho tin — `call-tool` không trả msgId.
@@ -53,15 +55,18 @@ workspace: `~/workspace/AGENTS.md`.
 
 ## Project structure (chỉ path không đoán được)
 
-- `bin/server.mjs` — MCP server stdio (v1.8, 08/12/2026); mảng `TOOLS` (:458), hai khối
+- `bin/server.mjs` — MCP server stdio (v1.9, 08/12/2026); mảng `TOOLS` (:458), hai khối
   `SEND_TOOLS_DISABLED`/`FILE_TOOLS_DISABLED` hiện rỗng (cả 4 tool đã mở 11/11).
+  Đợt v1.9 (08/12/2026): `bin/send-file.mjs` (tool `zalo_send_file` gửi 1 file bất kỳ
+  đã có sẵn + công tắc `send_file` mặc định TẮT trong bảng settings — chặn cả 4 tool
+  gửi file khi TẮT) + `bin/send-file.test.mjs` (14/14 PASS).
   Đợt v1.8 (08/12/2026): `bin/group-tools.mjs` (25 tool quản lý nhóm/poll/ghi chú/
   sticker/link/chuyển tiếp/cloud/hồ sơ/chấp nhận kết bạn/đọc lịch sử nhóm live —
   hàm nguy hiểm bắt buộc `confirmed=true`) + `bin/guard.test.mjs` (9/9 PASS) +
   `zalo_recall_message` trong `server.mjs` (qua Control API `/recall`, bắt buộc
   người dùng cung cấp `msgId` + `cliMsgId` vì lệnh `send` không trả msgId).
-  Đợt 3 (v1.7): `bin/kb.mjs` (KB tìm từ khóa, P3.4), `bin/settings.mjs` (2 toggle,
-  P3.9), `bin/pending.mjs` (hàng chờ duyệt nháp, P3.3), `bin/context-guard.mjs`
+  Đợt 3 (v1.7): `bin/kb.mjs` (KB tìm từ khóa, P3.4), `bin/settings.mjs` (3 toggle,
+  P3.9 — thêm `send_file` 08/12/2026), `bin/pending.mjs` (hàng chờ duyệt nháp, P3.3), `bin/context-guard.mjs`
   (luật cứng đọc lịch sử trước khi gửi, P3.2 — `assertContextRead` chạy TRƯỚC
   guard ở `runSendTool`/`runFileTool`/case tương tác gửi; 4 case đọc lịch sử
   ghi lại lần đọc vào bảng `context_reads`).
@@ -73,7 +78,7 @@ workspace: `~/workspace/AGENTS.md`.
 - `bin/lookup.mjs` — 7 công cụ tra cứu công khai (Bing trước, DDG dự phòng).
 - `bin/client.py` — allowlist `ALLOWED_TOOLS` (:51), spawn `node bin/server.mjs`.
 - `bin/make_file.py`, `bin/pdf_tool.py` — wrapper tạo file, đã mở (v1.6, 11/11).
-- `connector.yaml` — id `custom.zalo-sidecar`, v1.7. `CONNECTOR.md` — tài liệu vận hành.
+- `connector.yaml` — id `custom.zalo-sidecar`, v1.9. `CONNECTOR.md` — tài liệu vận hành.
 - Repo sidecar: `~/workspace/tools/repos/2anh-zalo-bot/` — không thuộc folder này,
   không sửa code ở đó từ đây.
 
@@ -111,7 +116,11 @@ workspace: `~/workspace/AGENTS.md`.
   gửi mở hết (`ZALO_SEND_GROUP_ALLOWLIST=*`), sửa 2 điểm yếu nền 7.1
   (watchdog verify 12 → 60 giây) + 7.2 (poll kiểm tra thêm `logged-in` +
   listener `connected`). KHÔNG mở tầng 2, KHÔNG gửi hàng loạt, KHÔNG tự gửi.
-  Chưa push — các file mới/sửa đang ở staging + live, chờ duyệt push riêng.
+  **Gửi file/ảnh 08/12/2026 (chờ duyệt push riêng):** adapter v1.8 → v1.9,
+  79 → 80 công cụ (thêm `zalo_send_file`) + công tắc `send_file` mặc định TẮT
+  trong bảng `settings` (chặn cả 4 tool gửi file khi TẮT); công tắc hiện trên
+  dashboard artifact (mục AI tự động) sau khi builder cập nhật artifact — xem
+  báo cáo `2026-12-08-gui-file-anh-bao-cao.md` + guides/10. Chưa push — các file mới/sửa đang ở staging, chờ duyệt push riêng.
   Lần push sau phải cập nhật sync record với các file mới (danh sách trong
   báo cáo `2026-12-08-trien-khai-phuong-an-b-bao-cao.md`).
 - Ba commit ngày 07/12: `f52edfe8` (11:24, hướng dẫn build/cài

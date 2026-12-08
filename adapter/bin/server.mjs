@@ -2,6 +2,10 @@
 /**
  * MCP server (stdio) bọc cầu WebSocket của sidecar Zalo 2anh.
  *
+ * v1.9 (08/12/2026): 80 cong cu — v1.8 (79) + 1 gui file/anh bat ky
+ * (`zalo_send_file`, bin/send-file.mjs) + cong tac `send_file` (mac dinh
+ * TAT, fail-closed) trong bang settings SQLite — cong tac chan ca 4 tool
+ * gui file (zalo_send_file, zalo_media, zalo_make_file, zalo_pdf).
  * v1.8 (08/12/2026, dot B): 79 cong cu — v1.7 (54) + 25 tool moi: 24
  * quan ly nhom / poll / ghi chu / gui / ho so / ket ban / lich su live
  * (bin/group-tools.mjs) + 1 thu hoi tin (zalo_recall_message, qua Control
@@ -68,6 +72,7 @@ import { INTERACTION_TOOLS, handleInteraction, buildQuote, resolveMention } from
 import { GROUP_TOOLS, handleGroupTools } from './group-tools.mjs';
 import { KB_TOOLS, handleKb } from './kb.mjs';
 import { SETTINGS_TOOLS, handleSettings } from './settings.mjs';
+import { SEND_FILE_TOOLS, handleSendFile, assertSendFileEnabled } from './send-file.mjs';
 import { PENDING_TOOLS, handlePending } from './pending.mjs';
 import { recordContextRead, recordContextReadFromRows, getLatestInboundMs, assertContextRead } from './context-guard.mjs';
 import { queryStore, execStore, sqlStr, sqlNum, validThreadId, validThreadType } from './store.mjs';
@@ -969,6 +974,8 @@ const TOOLS = [
   // P3.3 hàng chờ duyệt nháp (bin/pending.mjs).
   ...KB_TOOLS,
   ...SETTINGS_TOOLS,
+  // 08/12/2026: gui file/anh bat ky + cong tac send_file (bin/send-file.mjs).
+  ...SEND_FILE_TOOLS,
   ...PENDING_TOOLS,
 ];
 
@@ -1587,7 +1594,7 @@ async function runTool(name, args) {
       return handleKb(name, args);
     case 'zalo_get_settings':
     case 'zalo_set_settings':
-      // P3.9: đọc/ghi 2 toggle Auto AI chat + HITL (set chỉ chủ nhân —
+      // P3.9: đọc/ghi 3 toggle Auto AI chat + HITL + Gui file/anh (set chỉ chủ nhân —
       // handleSettings kiểm tra ctx.ownerUid).
       return handleSettings(name, args, { ownerUid: OWNER_UID });
     case 'zalo_create_pending_reply':
@@ -1597,6 +1604,10 @@ async function runTool(name, args) {
     case 'zalo_expire_pending_replies':
       // P3.3: hàng chờ duyệt nháp (chỉ ghi kho local, không gửi tin).
       return handlePending(name, args, { ownerUid: OWNER_UID });
+    case 'zalo_send_file':
+      // 08/12/2026: gui file/anh bat ky — P3.2 + guard + cong tac send_file
+      // (trong handleSendFile, theo dung thu tu).
+      return handleSendFile(name, args, { bridgeCall, guard: sendGuard, ownerUid: OWNER_UID, assertContextRead });
     case 'zalo_make_file':
     case 'zalo_pdf':
     case 'zalo_media':
@@ -1624,7 +1635,7 @@ async function runTool(name, args) {
       if (FILE_TOOLS_DISABLED.some((t) => t.name === name)) {
         throw new Error(`cong cu tao file dang tat (P2): ${name} da viet san nhung chua duyet mo — can duyet rieng tung cong cu truoc khi mo`);
       }
-      throw new Error(`cong cu khong ton tai trong adapter v1.8 (79 tool): ${name}`);
+      throw new Error(`cong cu khong ton tai trong adapter v1.9 (80 tool): ${name}`);
   }
 }
 
@@ -1738,6 +1749,10 @@ async function runFileTool(name, args) {
   await assertContextRead(threadId, threadType);
   // Tạo file rồi gửi — vẫn là gửi: qua lớp chặn TRƯỚC mọi thứ khác.
   sendGuard.assertSendAllowed({ actorUid: OWNER_UID, threadId, threadType });
+  // Cong tac gui file/anh (send_file, mac dinh TAT): chan ca 3 tool gui
+  // file cu (zalo_media / zalo_make_file / zalo_pdf) khi cong tac TAT —
+  // bat cong tac tren dashboard roi gui lai.
+  await assertSendFileEnabled();
   const caption = String(args?.caption || '').trim();
   if (name === 'zalo_media') {
     // Gui anh/video DA CO SAN trong ~/workspace (tao bang cong cu media cua

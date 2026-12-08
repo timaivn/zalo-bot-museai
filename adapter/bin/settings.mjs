@@ -1,5 +1,6 @@
 /**
- * bin/settings.mjs — 2 toggle Auto AI chat + HITL (P3.9, dot 3).
+ * bin/settings.mjs — 3 toggle Auto AI chat + HITL + Gui file/anh (P3.9, dot 3;
+ * send_file them 08/12/2026).
  *
  * Module DOC LAP, KHONG TU WIRING vao server.mjs / client.py — coordinator
  * se wiring sau (giong cach kb.mjs / interactions.mjs export TOOLS +
@@ -14,6 +15,10 @@
  * Bang duoc tao boi migration P3.9 (backup zalo.sqlite.bak-p39-20261111-085839),
  * seed mac dinh an toan theo ket qua P3.1 (NO-GO cho tu gui):
  *   auto_ai_chat = off, hitl = on.
+ * send_file (08/12/2026): mac dinh off — cong tac bat/tat tinh nang gui
+ * file/anh qua Zalo (zalo_send_file + zalo_media + zalo_make_file +
+ * zalo_pdf). Dashboard artifact (dashboard-zalo-bot) bat/tat qua 2 tool
+ * nay — duong ghi duy nhat; adapter doc lai moi lan gui (khong cache).
  * Ma tran toggle (plan 07-plan-dot-3.md §7/Q9):
  *   - Auto OFF (bat ke HITL)        -> soan nhap cho duyet.
  *   - Auto ON + HITL ON             -> bot tu soan nhap, cho duyet tung tin.
@@ -22,9 +27,9 @@
  *     co can cu trong KB; tien bac, hua hen, hen gap, suc khoe -> giu lai).
  *
  * Doc: qua queryStore (mode=ro) — guard/cron import getSetting dung chung.
- * Ghi: chi qua execStore (sqlite3 CLI + busy_timeout); chi 2 key
- * `auto_ai_chat` / `hitl`, chi 2 gia tri `on` / `off`. Moi thu khac throw
- * loi tieng Viet ro rang TRUOC KHI cham kho.
+ * Ghi: chi qua execStore (sqlite3 CLI + busy_timeout); chi 3 key
+ * `auto_ai_chat` / `hitl` / `send_file`, chi 2 gia tri `on` / `off`. Moi thu
+ * khac throw loi tieng Viet ro rang TRUOC KHI cham kho.
  *
  * set_settings DOI HANH VI BOT nen chi chu nhan duoc goi: handleSettings
  * doi ctx.ownerUid phai co gia tri — server.mjs phai truyen OWNER_UID cua
@@ -35,19 +40,21 @@
 
 import { queryStore, execStore, sqlStr } from './store.mjs';
 
-export const SETTINGS_KEYS = ['auto_ai_chat', 'hitl'];
+export const SETTINGS_KEYS = ['auto_ai_chat', 'hitl', 'send_file'];
 export const SETTINGS_VALUES = ['on', 'off'];
 
-/** Mac dinh an toan (P3.1 NO-GO): Auto OFF + HITL ON. */
+/** Mac dinh an toan (P3.1 NO-GO): Auto OFF + HITL ON + gui file/anh OFF. */
 export const SETTINGS_DEFAULTS = Object.freeze({
   auto_ai_chat: 'off',
   hitl: 'on',
+  send_file: 'off',
 });
 
 /** Ten hien thi tieng Viet cua tung toggle (dashboard dung chung). */
 export const SETTINGS_LABELS = Object.freeze({
   auto_ai_chat: 'Auto AI chat',
   hitl: 'HITL',
+  send_file: 'Gửi file/ảnh',
 });
 
 function validateKey(key) {
@@ -76,7 +83,7 @@ function validateSettingsObject(settings) {
   }
   const entries = Object.entries(settings);
   if (entries.length === 0) {
-    throw new Error('settings rong — can it nhat 1 key (auto_ai_chat hoac hitl)');
+    throw new Error('settings rong — can it nhat 1 key (auto_ai_chat, hitl hoac send_file)');
   }
   return entries.map(([k, v]) => [validateKey(k), validateValue(v)]);
 }
@@ -134,14 +141,14 @@ export const SETTINGS_TOOLS = [
   {
     name: 'zalo_get_settings',
     description:
-      'Doc cai dat 2 toggle Auto AI chat + HITL (bang settings trong kho SQLite). Chi doc, khong doi gi. Khong truyen key thi tra ca 2 key; truyen key thi tra 1 key do. Key chua co trong kho thi tra gia tri mac dinh an toan (auto_ai_chat=off, hitl=on).',
+      'Doc cai dat 3 toggle Auto AI chat + HITL + Gui file/anh (bang settings trong kho SQLite). Chi doc, khong doi gi. Khong truyen key thi tra ca 3 key; truyen key thi tra 1 key do. Key chua co trong kho thi tra gia tri mac dinh an toan (auto_ai_chat=off, hitl=on, send_file=off).',
     inputSchema: {
       type: 'object',
       properties: {
         key: {
           type: 'string',
-          enum: ['auto_ai_chat', 'hitl'],
-          description: 'Chi doc 1 key nay (bo trong de doc ca 2).',
+          enum: ['auto_ai_chat', 'hitl', 'send_file'],
+          description: 'Chi doc 1 key nay (bo trong de doc ca 3).',
         },
       },
     },
@@ -149,16 +156,17 @@ export const SETTINGS_TOOLS = [
   {
     name: 'zalo_set_settings',
     description:
-      'Doi cai dat 2 toggle Auto AI chat + HITL (bang settings trong kho SQLite). Chi chu nhan duoc doi. Chi nhan key auto_ai_chat / hitl va gia tri on / off; key la hoac gia tri la bi tu choi. Mac dinh an toan: auto_ai_chat=off, hitl=on (Auto OFF = chi soan nhap cho duyet; Auto ON + HITL OFF moi tu gui, chi trong danh muc an toan).',
+      'Doi cai dat 3 toggle Auto AI chat + HITL + Gui file/anh (bang settings trong kho SQLite). Chi chu nhan duoc doi. Chi nhan key auto_ai_chat / hitl / send_file va gia tri on / off; key la hoac gia tri la bi tu choi. Mac dinh an toan: auto_ai_chat=off, hitl=on, send_file=off (Auto OFF = chi soan nhap cho duyet; Auto ON + HITL OFF moi tu gui, chi trong danh muc an toan; send_file OFF = moi tool gui file/anh deu bi chan).',
     inputSchema: {
       type: 'object',
       properties: {
         settings: {
           type: 'object',
-          description: '1 hoac nhieu key can doi, vd. { "auto_ai_chat": "on" } hoac { "auto_ai_chat": "on", "hitl": "off" }.',
+          description: '1 hoac nhieu key can doi, vd. { "auto_ai_chat": "on" } hoac { "send_file": "on" }.',
           properties: {
             auto_ai_chat: { type: 'string', enum: ['on', 'off'] },
             hitl: { type: 'string', enum: ['on', 'off'] },
+            send_file: { type: 'string', enum: ['on', 'off'] },
           },
           additionalProperties: false,
         },

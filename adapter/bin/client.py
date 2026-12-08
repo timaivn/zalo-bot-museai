@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stdio MCP client for the Zalo sidecar adapter (v1.8).
+"""Stdio MCP client for the Zalo sidecar adapter (v1.9).
 
 Route (local only, no account, no network beyond this VM):
 
@@ -15,9 +15,10 @@ Route (local only, no account, no network beyond this VM):
     -> zca-js -> Zalo (personal account, logged in 2026-11-09 01:23)
 
 Shape mirrors the other custom MCP clients: `list-tools` and
-`call-tool`, with an allowlist gate. v1.8 has 79 tools (54 cua v1.7 +
-24 quan ly nhom/poll/ghi chu/gui/ho so/ket ban/lich su live
-(bin/group-tools.mjs) + 1 thu hoi tin qua Control API /recall):
+`call-tool`, with an allowlist gate. v1.9 has 80 tools (79 cua v1.8 +
+1 gui file/anh bat ky `zalo_send_file` (bin/send-file.mjs) + cong tac
+`send_file` mac dinh TAT trong bang settings — cong tac chan ca 4 tool
+gui file khi TAT):
 this client refuses any name outside the allowed tools before spawning
 the server, so a tool can neither be listed nor smuggled in through a
 facade (there is no facade tool in this server). The 4 send/file tools
@@ -76,6 +77,7 @@ ALLOWED_TOOLS = {
     "zalo_make_file",
     "zalo_pdf",
     "zalo_media",
+    "zalo_send_file",
     "zalo_send_typing",
     "zalo_send_seen",
     "zalo_add_reaction",
@@ -257,7 +259,7 @@ def main():
             parser.error("arguments must be a JSON object")
         if args.name not in ALLOWED_TOOLS:
             parser.error(
-                "Tool refused by this client: not in the allowlist (v1.8: 79 tools). Disabled send/file tools need a separate "
+                "Tool refused by this client: not in the allowlist (v1.9: 80 tools). Disabled send/file tools need a separate "
                 "user approval naming the exact tool and task before their name is added."
             )
     client = Client()

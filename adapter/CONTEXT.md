@@ -19,7 +19,8 @@ Ngôn ngữ domain của folder này. AGENTS.md là SSOT cho cách làm việc; 
 
 ## Invariants (luôn đúng)
 
-- Adapter có **79 công cụ, KHÔNG công cụ nào tắt** (v1.8, 08/12/2026: 54 công cụ v1.7 + 25 công cụ mới phương án B — 13 quản lý nhóm, 3 poll/ghi chú, 4 gửi sticker/link/chuyển tiếp/cloud, 2 hồ sơ, 1 chấp nhận kết bạn, 1 đọc lịch sử nhóm live, 1 thu hồi tin). Mở một công cụ không phải là chạy nó.
+- Adapter có **80 công cụ, KHÔNG công cụ nào tắt** (v1.9, 08/12/2026: 79 công cụ v1.8 + 1 công cụ mới `zalo_send_file` — gửi 1 file bất kỳ đã có sẵn trong `~/workspace`/`/tmp`, kèm caption; xem guides/10). Mở một công cụ không phải là chạy nó.
+- **Công tắc gửi file/ảnh `send_file` (v1.9, 08/12/2026):** khóa thứ 3 trong bảng `settings` SQLite, **mặc định TẮT** (fail-closed). Khi TẮT, cả 4 tool gửi file (`zalo_send_file`, `zalo_media`, `zalo_make_file`, `zalo_pdf`) đều bị chặn với lỗi rõ ràng, không gửi lén. Bật/tắt trên dashboard artifact (mục AI tự động) qua `zalo_get_settings`/`zalo_set_settings` — đường ghi duy nhất, chỉ chủ nhân; adapter đọc lại cờ mỗi lần gửi, không cache, nên bật/tắt có hiệu lực ngay, không cần khởi động lại.
 - Health `degraded` là **bình thường khi rảnh** (0 bridge client đang nối); `healthy` chỉ khi có ≥1 bridge client đang nối. Đừng đọc `degraded` như "sidecar hỏng".
 - Guard **chỉ chặn gửi**; công cụ đọc không qua guard — trừ 3 tool đọc qua `handleInteraction` (`zalo_list_reminders`, `zalo_get_poll` và mọi tool P2.2/P2.3) vẫn qua guard nên tiêu 1 token nhịp gửi.
 - Cầu nối chỉ mở sau khi đăng nhập; client không gửi `ping` bị đóng sau 15 giây.

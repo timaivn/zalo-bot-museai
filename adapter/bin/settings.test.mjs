@@ -2,8 +2,8 @@
  * Unit test cho bin/settings.mjs (P3.9, dot 3).
  * Chay: node bin/settings.test.mjs
  * (chi doc/ghi bang settings trong kho SQLite; KHONG gui tin Zalo.
- *  Test 4 co ghi that 2 key roi khoi phuc ve mac dinh an toan
- *  auto_ai_chat=off, hitl=on trong finally — neu test giua chung fail,
+ *  Test 4 co ghi that 3 key roi khoi phuc ve mac dinh an toan
+ *  auto_ai_chat=off, hitl=on, send_file=off trong finally — neu test giua chung fail,
  *  khoi phuc van chay va test cuoi kiem tra lai trang thai cuoi.)
  */
 import assert from 'node:assert/strict';
@@ -50,7 +50,7 @@ await check('set gia tri sai throw', async () => {
 await check('set key la throw', async () => {
   await assert.rejects(
     () => handleSettings('zalo_set_settings', { settings: { auto_reply: 'on' } }, OWNER),
-    /chi nhan auto_ai_chat, hitl/,
+    /chi nhan auto_ai_chat, hitl, send_file/,
   );
   await assert.rejects(
     () => handleSettings('zalo_set_settings', { settings: {} }, OWNER),
@@ -77,22 +77,25 @@ await check('get sau set tra dung + khoi phuc mac dinh', async () => {
   try {
     const r = await handleSettings(
       'zalo_set_settings',
-      { settings: { auto_ai_chat: 'on', hitl: 'off' } },
+      { settings: { auto_ai_chat: 'on', hitl: 'off', send_file: 'on' } },
       OWNER,
     );
     assert.equal(r.settings.auto_ai_chat, 'on');
     assert.equal(r.settings.hitl, 'off');
+    assert.equal(r.settings.send_file, 'on');
     assert.equal(await getSetting('auto_ai_chat'), 'on');
     assert.equal(await getSetting('hitl'), 'off');
+    assert.equal(await getSetting('send_file'), 'on');
   } finally {
     await handleSettings(
       'zalo_set_settings',
-      { settings: { auto_ai_chat: 'off', hitl: 'on' } },
+      { settings: { auto_ai_chat: 'off', hitl: 'on', send_file: 'off' } },
       OWNER,
     );
   }
   assert.equal(await getSetting('auto_ai_chat'), 'off');
   assert.equal(await getSetting('hitl'), 'on');
+  assert.equal(await getSetting('send_file'), 'off');
 });
 
 // 5. getSetting mac dinh khi key chua co (query gia tra [] — khong cham kho that).
@@ -100,6 +103,7 @@ await check('getSetting mac dinh khi key chua co', async () => {
   const fakeQuery = async () => [];
   assert.equal(await getSetting('auto_ai_chat', undefined, { query: fakeQuery }), 'off');
   assert.equal(await getSetting('hitl', undefined, { query: fakeQuery }), 'on');
+  assert.equal(await getSetting('send_file', undefined, { query: fakeQuery }), 'off');
   assert.equal(await getSetting('auto_ai_chat', 'on', { query: fakeQuery }), 'on');
 });
 
@@ -107,9 +111,11 @@ await check('getSetting mac dinh khi key chua co', async () => {
 await check('getSetting doc dung tu kho that', async () => {
   assert.equal(await getSetting('auto_ai_chat'), SETTINGS_DEFAULTS.auto_ai_chat);
   assert.equal(await getSetting('hitl'), SETTINGS_DEFAULTS.hitl);
+  assert.equal(await getSetting('send_file'), SETTINGS_DEFAULTS.send_file);
   const all = await getAllSettings();
-  assert.deepEqual(all.settings, { auto_ai_chat: 'off', hitl: 'on' });
-  assert.deepEqual(all.stored, { auto_ai_chat: true, hitl: true });
+  assert.deepEqual(all.settings, { auto_ai_chat: 'off', hitl: 'on', send_file: 'off' });
+  // Test 4 da ghi ca 3 key (roi khoi phuc ve mac dinh) nen ca 3 deu stored=true.
+  assert.deepEqual(all.stored, { auto_ai_chat: true, hitl: true, send_file: true });
 });
 
 // 7. Dinh nghia tool + handler.
@@ -125,18 +131,18 @@ await check('SETTINGS_TOOLS + handleSettings', async () => {
   assert.equal(one.value, 'on');
   assert.equal(one.stored, true);
   const all = await handleSettings('zalo_get_settings', {});
-  assert.deepEqual(all.settings, { auto_ai_chat: 'off', hitl: 'on' });
+  assert.deepEqual(all.settings, { auto_ai_chat: 'off', hitl: 'on', send_file: 'off' });
   await assert.rejects(() => handleSettings('khong_co_tool', {}), /khong ton tai/);
   await assert.rejects(
     () => handleSettings('zalo_get_settings', { key: 'la' }),
-    /chi nhan auto_ai_chat, hitl/,
+    /chi nhan auto_ai_chat, hitl, send_file/,
   );
 });
 
 // 8. Trang thai cuoi: mac dinh an toan (phong test 4 khoi phuc that bai giua chung).
 await check('trang thai cuoi = mac dinh an toan', async () => {
   const all = await getAllSettings();
-  assert.deepEqual(all.settings, { auto_ai_chat: 'off', hitl: 'on' });
+  assert.deepEqual(all.settings, { auto_ai_chat: 'off', hitl: 'on', send_file: 'off' });
 });
 
 console.log(`\n${pass} PASS, ${fail} FAIL`);

@@ -1,5 +1,37 @@
 # CHANGELOG — Guide Zalo Bot MuseAI (bản 09/11/2026 → bản cập nhật 08/12/2026)
 
+## Bổ sung 08/12/2026 — gửi file/ảnh + công tắc `send_file` (file 10)
+
+- Thêm file `10-gui-file-anh-va-cong-tac.md`: adapter v1.8 → v1.9 (79 → 80 công
+  cụ) — 1 tool mới `zalo_send_file` (gửi 1 file bất kỳ đã có sẵn trong
+  `~/workspace`/`/tmp`, kèm caption trong cùng 1 lệnh `sendMessage`; chặn
+  `.env`, `session.json`, `*.sqlite`, `~/.ssh`, credentials, `*.pem`/`*.key`;
+  giải symlink rồi kiểm lại; giới hạn của adapter: ảnh 20 MB, file/video
+  100 MB — CHƯA XÁC MINH giới hạn thật của Zalo) + công tắc `send_file` trong
+  bảng `settings` SQLite (mặc định TẮT, fail-closed; khi TẮT chặn cả 4 tool gửi
+  file: `zalo_send_file`, `zalo_media`, `zalo_make_file`, `zalo_pdf`).
+- Công tắc hiện trên dashboard artifact `dashboard-zalo-bot` (mục AI tự động),
+  qua 2 tool `zalo_get_settings`/`zalo_set_settings` — đường ghi duy nhất, chỉ
+  chủ nhân; adapter đọc lại cờ mỗi lần gửi nên bật/tắt có hiệu lực ngay, không
+  cần khởi động lại. **Lưu ý:** dashboard gốc trong repo fork
+  (`dashboard/routes/settings.js`, trang Cấu hình) KHÔNG chạy trên VM này
+  (cần Hermes, `HERMES_HOME` không đặt, không có tiến trình nào nghe cổng
+  3880) nên công tắc KHÔNG đặt ở đó — xem báo cáo ngày 08/12.
+- Kiểm chứng 08/12 (staging, chưa deploy live, chưa gửi tin thật): `list-tools`
+  đúng 80 (symlink tạm `node_modules` từ bản live, đã xóa sau khi xong);
+  `zalo_get_settings` chỉ-đọc trả đủ 3 key (`send_file: "off"`); test đơn vị
+  111/113 PASS (`send-file` mới 14/14, `settings` 8/8, `guard` 9/9,
+  `group-tools` 29/29, `pending` 10/10, `kb` 11/11 với `ZALO_KB_DIR` thật);
+  2 FAIL còn lại là lỗi đường dẫn tương đối của staging (`interactions` 23/24,
+  `context-guard` 7/8 — cả 2 đều FAIL giống hệt ở bản live, có từ trước).
+  Chạy test `settings.test.mjs` có ghi thật 3 key rồi khôi phục về mặc định an
+  toàn (`send_file: "off"`) — kho live hiện có key `send_file` ở giá trị mặc định.
+- Chưa làm: deploy live (đồng bộ staging → live, cần duyệt riêng), test gửi thật
+  ở nhóm Tesst sau khi bật công tắc (cần duyệt đúng tệp + nội dung), cập nhật
+  dashboard artifact (cần builder artifact — xem báo cáo ngày 08/12), push
+  GitHub repo `timaivn/zalo-bot-museai` (user đã dặn push sau khi build xong và
+  kiểm chứng — cần duyệt riêng).
+
 ## Bổ sung 08/12/2026 — nâng cấp full quyền gửi, phương án B (file 09)
 
 - Thêm file `09-nang-cap-full-quyen-gui-phuong-an-b.md`: nâng cấp adapter v1.7 → v1.8

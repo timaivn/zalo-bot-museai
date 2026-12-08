@@ -77,6 +77,10 @@ ghi rõ `[CHƯA KIỂM CHỨNG]`, không bịa số liệu.
    Nâng cấp adapter lên full quyền gửi, phương án B (08/12/2026): mở 24 chức năng
    tầng 1 + thu hồi tin, allowlist mở hết mọi nhóm, vẫn duyệt từng nội dung trước
    khi gửi; sửa 2 điểm yếu nền 7.1/7.2; những gì KHÔNG mở và cách test.
+10. [`10-gui-file-anh-va-cong-tac.md`](10-gui-file-anh-va-cong-tac.md) —
+    Gửi file/ảnh qua Zalo + công tắc `send_file` (08/12/2026): tool mới
+    `zalo_send_file`, công tắc mặc định TẮT chặn cả 4 tool gửi file, cách bật
+    trên dashboard, giới hạn đã biết, các bước còn lại để dùng thật.
 
 ## Đọc thế nào
 
@@ -87,7 +91,7 @@ ghi rõ `[CHƯA KIỂM CHỨNG]`, không bịa số liệu.
 - Muốn xem lại các lỗi đã từng xảy ra (có log + giờ cụ thể, nguyên nhân
   nào còn chưa xác minh): mở file 08.
 - Muốn biết adapter đang mở tới đâu, gửi được những gì, giới hạn nào còn lại:
-  mở file 09.
+  mở file 09 (full quyền gửi) và file 10 (gửi file/ảnh + công tắc).
 - Trước khi làm gì "lạ" (gửi tin thật, đổi cấu hình, chia sẻ): đọc file 05 trước.
 
 ## Nguồn kiểm chứng
@@ -101,7 +105,7 @@ ghi rõ `[CHƯA KIỂM CHỨNG]`, không bịa số liệu.
   bản v2.66.1), đọc trực tiếp `server.js`, `control-api.js`,
   `hermes-bridge.js`, `qr-login.js`, `package.json`, `.env.example`.
 - Adapter: `../adapter/`
-  (`CONNECTOR.md`, v1.8, 79 công cụ).
+  (`CONNECTOR.md`, v1.9, 80 công cụ).
 - Trạng thái live đo 06/12/2026: sidecar chạy qua systemd, `/api/health`
   trả `logged-in`, health `degraded` (bình thường khi idle), listener
   `connected`, không cần đăng nhập lại.

@@ -1,7 +1,11 @@
 # Zalo Sidecar (custom.zalo-sidecar)
 
-Adapter nối Muse với sidecar Zalo 2anh đang chạy trên máy này. v1.8 (08/12/2026,
-phương án B — user duyệt 06:56): 79 công cụ — v1.7 (54) + 25 tool mới: 13 quản lý
+Adapter nối Muse với sidecar Zalo 2anh đang chạy trên máy này. v1.9 (08/12/2026):
+80 công cụ — v1.8 (79) + 1 tool mới `zalo_send_file` (gửi 1 file bất kỳ đã có
+sẵn trong `~/workspace`/`/tmp`, kèm caption) + công tắc `send_file` (khóa thứ 3
+trong bảng `settings` SQLite, mặc định TẮT — khi TẮT chặn cả 4 tool gửi file;
+bật/tắt trên dashboard artifact qua `zalo_get_settings`/`zalo_set_settings`).
+v1.8 (08/12/2026, phương án B — user duyệt 06:56): 79 công cụ — v1.7 (54) + 25 tool mới: 13 quản lý
 nhóm (`zalo_change_group_name`, `zalo_add/remove_user_to/from_group`,
 `zalo_add/remove_group_deputy`, `zalo_get_pending_group_members`,
 `zalo_review_pending_member`, `zalo_enable/disable_group_link`,
@@ -14,8 +18,8 @@ nhóm (`zalo_change_group_name`, `zalo_add/remove_user_to/from_group`,
 (`zalo_get_group_chat_history`), 1 thu hồi tin (`zalo_recall_message` qua
 Control API `/recall`). Hàm nguy hiểm trong nhóm này bắt buộc `confirmed=true`.
 v1.7 (11/11/2026, đợt 3): 54 công cụ — v1.6 (46) + 8 tool mới: P3.4 `zalo_search_kb` (tìm KB
-Markdown BĐS Ecopark), P3.9 `zalo_get_settings`/`zalo_set_settings` (2 toggle
-Auto AI chat + HITL), P3.3 5 tool hàng chờ duyệt nháp (`zalo_create/list/
+Markdown BĐS Ecopark), P3.9 `zalo_get_settings`/`zalo_set_settings` (3 toggle
+Auto AI chat + HITL + Gui file/anh — `send_file` thêm 08/12/2026, mặc định TẮT), P3.3 5 tool hàng chờ duyệt nháp (`zalo_create/list/
 claim/decide/expire_pending_replies`). P3.2: luật cứng — mọi lệnh gửi phải
 kèm bằng chứng đã đọc lịch sử đúng thread trong 2 giờ qua (bảng
 `context_reads`); chưa đọc → lỗi `guard: context_not_read`, không gửi.
@@ -40,6 +44,27 @@ chặn/hủy kết bạn, xóa hội thoại, tiền bạc), KHÔNG gửi hàng 
   `group_not_allowed` khi allowlist chỉ Tesst, người khác vẫn `not_owner`).
   `.env` sidecar đã thêm đúng 1 dòng `ZALO_SEND_GROUP_ALLOWLIST=*` (dòng 22);
   `ZALO_FRIEND_TOOLS=true` đã bật sẵn từ 11/11 nên tool chấp nhận kết bạn chạy được.
+
+## Đã kiểm chứng — v1.9 (gửi file/ảnh + công tắc `send_file`, 08/12/2026, staging)
+
+- `list-tools` (staging, symlink tạm `node_modules` từ bản live — đã xóa sau khi xong):
+  đúng **80 công cụ**, có `zalo_send_file` + `zalo_get_settings`.
+- Test đơn vị staging **111/113 PASS** (chạy lại toàn bộ): `guard` 9/9,
+  `group-tools` 29/29, `pending` 10/10, `settings` 8/8 (đã sửa 3 test deepEqual
+  cho key thứ 3 + test 4 ghi/khôi phục cả `send_file`), `send-file` 14/14 (mới),
+  `kb` 11/11 (chạy với `ZALO_KB_DIR` thật — mặc định theo đường dẫn tương đối
+  nên ở staging trả 0 mục, xem guides/10), `interactions` 23/24,
+  `context-guard` 7/8. Hai FAIL còn lại đều là lỗi đường dẫn tương đối của
+  staging, không phải hồi quy: `interactions` đọc `Reaction.d.ts` theo đường
+  dẫn tương đối từ file test (bản live 24/24 PASS); `context-guard` test (e)
+  FAIL giống hệt ở bản live — có từ trước, chưa sửa. `node --check` PASS cho
+  các file `.mjs` đã sửa/mới (`send-file.mjs`, `server.mjs`, `settings.mjs`,
+  `send-file.test.mjs`, `settings.test.mjs`).
+- Gọi thử chỉ-đọc qua staging (không gửi tin nào): `zalo_get_settings` trả đủ
+  3 key — `auto_ai_chat: "off"`, `hitl: "on"`, `send_file: "off"` (mặc định an
+  toàn, `stored: true` cả 3 sau vòng ghi/khôi phục của test).
+- Chưa gửi tin file/ảnh thật nào trong đợt này — test gửi thật (nhóm Tesst,
+  sau khi bật công tắc) cần duyệt riêng.
 - Sửa 2 điểm yếu nền (guides/08 mục 7.1/7.2): `RESTART_VERIFY_WAIT_SECS` 12 → 60
   giây trong `zalo-watchdog.py` (cả bản repo `ops/` và bản live); `poll-inbox.py`
   kiểm tra thêm `zalo.status == logged-in` + listener `connected`, không chỉ
@@ -252,6 +277,7 @@ python3 ~/workspace/custom-connectors/custom.zalo-sidecar/bin/client.py call-too
 - `zalo_make_file` — **TẠO FILE + GỬI, ĐÃ MỞ 11/11/2026** (user duyệt mở cả 4 tool còn lại; dùng `file_maker.py` của repo gốc qua `bin/make_file.py`; docx/pptx/xlsx/pdf/md — pptx chạy được sau khi cài `python-pptx` 11/11; giới hạn: tiêu đề ≤200 ký tự, nội dung ≤30000 ký tự; mỗi lần gửi tệp thật vẫn cần duyệt đúng nội dung trước; qua guard).
 - `zalo_pdf` — **XỬ LÝ PDF + GỬI, ĐÃ MỞ 11/11/2026** (user duyệt mở cả 4 tool còn lại; dùng `pdf_tools.py` qua `bin/pdf_tool.py`; chỉ nhận tệp PDF trong `~/workspace`; chạy được sau khi cài `pymupdf` + `pdf2docx` 11/11; mỗi lần gửi tệp thật vẫn cần duyệt đúng nội dung trước; qua guard).
 - `zalo_media` — **GỬI ẢNH/VIDEO ĐÃ CÓ SẴN, ĐÃ MỞ 11/11/2026** (user duyệt mở cả 4 tool còn lại; **ĐỔI NGHĨA so với bản gốc**: gửi file ảnh/video đã có trong `~/workspace` qua `invoke sendMessage` kèm attachments — adapter KHÔNG tự vẽ/tạo ảnh/video AI vì bản gốc dùng provider của Hermes, không có ở đây; file tạo bằng công cụ media của Muse ở tầng chat rồi gửi qua đây; chỉ nhận đuôi ảnh/video: jpg/jpeg/png/gif/webp/bmp/heic/mp4/mov/m4v/avi/mkv/webm; mỗi lần gửi thật vẫn cần duyệt đúng tệp + nội dung trước; qua guard).
+- `zalo_send_file` — **GỬI FILE/ẢNH BẤT KỲ ĐÃ CÓ SẴN, MỚI v1.9 (08/12/2026)** (1 tool thay vì tách 2: zca-js xử lý ảnh/file chung một đường attachments; nhận đường dẫn tuyệt đối trong `~/workspace` hoặc `/tmp`, mọi đuôi — docx/pdf/xlsx/zip...; caption gửi kèm trong cùng 1 lệnh `sendMessage`; chặn `.env`, `session.json`, `*.sqlite`, `~/.ssh`, credentials, `*.pem`/`*.key`, giải symlink rồi kiểm lại; giới hạn của adapter: ảnh 20 MB, file/video 100 MB — CHƯA XÁC MINH giới hạn thật của Zalo. **CONG TẮC `send_file` (mặc định TẮT):** chỉ gửi được khi công tắc BẬT; TẮT thì chặn cả 4 tool gửi file — xem guides/10. Qua guard + P3.2. Thu hồi gặp cùng giới hạn như tin chữ: lệnh `send` không trả `msgId`, cần user cung cấp `msgId` + `cliMsgId` từ lịch sử).
 - `zalo_reply_context` (P1.1, v1.4) — ngữ cảnh trả lời của một thread: N tin gần nhất + số tin chưa trả lời + tin chưa trả lời; tên người gửi lấy từ bảng `users` (alias + display name). Text đã qua che PII (P1.2) + trả `sanitize_counts`.
 - `zalo_check_draft_repetition` (P1.4, v1.4) — chấm điểm trùng lặp của một bản nháp với tin đã gửi gần đây (điểm 0–1, ngưỡng 0.6).
 - `zalo_get_waiting_threads` (P1.6, v1.4) — danh sách thread đang chờ trả lời, phân tầng P0 (≥24h) / P1 (≥6h) / P2 (<6h) kèm `waiting_hours`.
@@ -283,6 +309,7 @@ python3 ~/workspace/custom-connectors/custom.zalo-sidecar/bin/client.py call-too
 - `zalo_make_file` — dựng tệp docx/pptx/xlsx/pdf/md từ nội dung bot soạn rồi gửi (dùng `file_maker.py` của repo gốc qua `bin/make_file.py`). Đã kiểm chứng wrapper thật: md/docx/xlsx/pdf chạy được từ trước; pptx chạy được sau khi cài `python-pptx` (11/11).
 - `zalo_pdf` — chuyển PDF sang Word, gộp/tách trang PDF rồi gửi (dùng `pdf_tools.py` qua `bin/pdf_tool.py`; chỉ nhận tệp trong `~/workspace`). Chạy được sau khi cài `pymupdf` + `pdf2docx` (11/11); đã kiểm chứng chuyển PDF→Word thật.
 - `zalo_media` — **đổi nghĩa so với bản gốc**: gửi file ảnh/video đã có sẵn trong `~/workspace` (tạo bằng công cụ media của Muse ở tầng chat). Adapter không tự vẽ/tạo ảnh/video AI (bản gốc dùng provider ảnh/video của Hermes, không có ở đây).
+- `zalo_send_file` — gửi 1 file bất kỳ đã có sẵn trong `~/workspace`/`/tmp` (ảnh, video, docx/pdf/xlsx/zip...), kèm caption; xem mục `zalo_send_file` ở trên + guides/10. Từ v1.9, cả 4 tool gửi file đều bị chặn khi công tắc `send_file` đang TẮT (mặc định).
 - Cả 3 đều đã đăng ký trong `TOOLS` + `runTool` + allowlist `client.py`; `SEND_TOOLS_DISABLED`/`FILE_TOOLS_DISABLED` hiện rỗng. Mở công cụ không phải là chạy nó: mọi lần gửi tệp đều qua lớp chặn guard.mjs trước; gửi qua cầu nối `invoke sendMessage` kèm đính kèm (lệnh `send` của cầu chỉ gửi chữ). Tệp tạo trong thư mục tạm rồi xoá sau khi gửi xong; nếu cầu nối hết giờ chờ mà chưa xác nhận thì GIỮ thư mục tạm lại và báo "chưa xác nhận — đừng làm lại" (chỉ khi đã gọi cầu nối; lỗi tham số thì xoá thư mục tạm luôn).
 
 ## Lớp chặn gửi (P1, file 13 §A12)
